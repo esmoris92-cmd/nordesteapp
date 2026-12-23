@@ -16,6 +16,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MonthlySummaryPage } from "./pages/MonthlySummaryPage";
 import { NoticesPage } from "./pages/NoticesPage";
 import { PatientDetailPage } from "./pages/PatientDetailPage";
+import { PatientReportsPage } from "./pages/PatientReportsPage";
 import { PatientsPage } from "./pages/PatientsPage";
 import { bpsMissing } from "./pages/BpsFields";
 import { PrintAnamnesis, PrintPatient, PrintReport } from "./pages/PrintPage";
@@ -206,6 +207,7 @@ function Shell() {
   const links: [string, string][] = [
     ["inicio", "Inicio"],
     ["pacientes", "Pacientes"],
+    ["informes", "Informes por paciente"],
     ["agenda", "Agenda"],
   ];
   if (can.informe) links.push(["informe", "Informe mensual"]);
@@ -247,6 +249,8 @@ function Shell() {
     page = <MonthlySummaryPage />;
   } else if (section === "cuenta") {
     page = <AccountPage />;
+  } else if (section === "informes") {
+    page = <PatientReportsPage />;
   } else if (section === "pacientes") {
     page = <PatientsPage />;
   } else {

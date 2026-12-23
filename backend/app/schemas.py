@@ -777,6 +777,25 @@ class ReportSummaryOut(Out):
     finalized_at: datetime | None
 
 
+class PatientReportsItem(BaseModel):
+    """Renglón de "Informes por paciente"."""
+
+    patient_id: uuid.UUID
+    first_name: str
+    middle_name: str | None
+    last_name: str
+    second_last_name: str | None
+    document_number: str | None
+    branch_name: str | None
+    responsible_name: str | None
+    complete: bool  # tiene al menos un informe finalizado
+    report_id: uuid.UUID | None  # el último finalizado: es el que se imprime
+    report_title: str | None
+    finalized_at: datetime | None
+    final_count: int
+    has_draft: bool | None  # None: el rol no puede saber de los borradores
+
+
 class ReportSignerOut(BaseModel):
     user_id: uuid.UUID
     name: str

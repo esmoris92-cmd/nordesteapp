@@ -28,6 +28,7 @@ también revierten y vuelven a aplicar la migración, lo que comprueba que es re
 | `test_reception_reports.py` | Recepción lee solo informes finalizados, no escribe, no ve notas, queda auditada |
 | `test_logo_clinica.py` | Logo de la clínica: solo Administración lo sube o quita, solo PNG/JPG de hasta 1 MB, lo ve toda la clínica (y ninguna otra), queda auditado |
 | `test_membrete.py` | Membrete de los informes: solo Administración lo sube, ajusta o quita, solo PDF en A4 de hasta 5 MB, márgenes sugeridos y validados, lo ve toda la clínica (y ninguna otra), va en la exportación completa, queda auditado |
+| `test_informes_por_paciente.py` | Informes por paciente: completo solo con un informe finalizado, filtros y total, cada rol ve sus pacientes, los borradores no se revelan a administración ni recepción, queda auditado |
 | `test_admin_reports.py` | Administración lee solo informes finalizados (de todas las sucursales), no escribe, no ve notas ni secciones, queda auditada |
 | `test_users.py` | Edición de cuentas: correo único, sesiones cerradas al cambiar correo o rol, auditoría sin valores |
 | `test_specialties.py` | Especialidades por clínica: alta, nombre único, desactivar sin quitar, aislamiento |
