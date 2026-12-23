@@ -37,7 +37,7 @@ const IS_SAFARI = typeof navigator !== "undefined"
 
 /** Informe sobre la hoja membretada de la clínica. La imagen del membrete va de fondo (en
  * todas las hojas o solo en la primera) y el texto respeta los márgenes que eligió la clínica.
- * Al imprimir, la hoja no lleva márgenes propios (@page margin 0): los pone el recuadro del
+ * Al imprimir, la hoja no lleva márgenes propios (@page membrete, en styles.css): los pone el recuadro del
  * texto, que los repite en cada hoja (box-decoration-break: clone). */
 function LetterheadLayout({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
   const { clinic } = useSession();
@@ -48,7 +48,6 @@ function LetterheadLayout({ title, children, footer }: { title: string; children
   const padTop = allPages ? m.top : Math.min(m.top, 20);
   return (
     <div className="letterhead-page">
-      <style>{"@page { size: A4; margin: 0; }"}</style>
       <div className="print-toolbar no-print">
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
           Imprimir o guardar como PDF

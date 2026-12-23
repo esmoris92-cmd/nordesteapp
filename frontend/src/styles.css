@@ -405,11 +405,14 @@ tfoot .grand-total td, tfoot .grand-total th { border-top: 2px solid var(--line)
 .print-table th, .print-table td { border-bottom: 1px solid #ccc; padding: 0.35rem 0.4rem; text-align: left; }
 .print-footer { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid #ccc; color: #555; }
 @page { size: A4; margin: 18mm 16mm; }
+/* Con membrete la hoja va sin márgenes propios. Tiene que estar acá y no en un <style> de la
+   página: la política de seguridad (CSP) de la app bloquea los estilos en línea. */
+@page membrete { size: A4; margin: 0; }
 
 /* Informe sobre el membrete de la clínica (PrintPage.tsx, LetterheadLayout). En pantalla se ve
    como una hoja A4; al imprimir, la imagen va de fondo y el recuadro repite sus márgenes en
    cada hoja. */
-.letterhead-page { background: #e9edf2; min-height: 100vh; padding: 1.5rem 1rem; color: #111; }
+.letterhead-page { background: #edebe4; min-height: 100vh; padding: 1.5rem 1rem; color: #111; }
 .letterhead-page .print-toolbar { max-width: 210mm; margin: 0 auto 1rem; }
 .letterhead-warning { flex-basis: 100%; color: #8a5a00; }
 .letterhead-sheet { position: relative; box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto;
@@ -425,7 +428,7 @@ tfoot .grand-total td, tfoot .grand-total th { border-top: 2px solid var(--line)
   .print-page { padding: 0; max-width: none; }
   .print-body, .print-facts { break-inside: auto; }
   .print-signature, .print-signatures { break-inside: avoid; }
-  .letterhead-page { background: #fff; padding: 0; min-height: 0; }
+  .letterhead-page { page: membrete; background: #fff; padding: 0; min-height: 0; }
   .letterhead-sheet { margin: 0; min-height: 0; box-shadow: none; }
   /* En todas las hojas: la imagen fija se repite en cada hoja impresa. */
   .letterhead-sheet.all-pages .letterhead-img { position: fixed; }
@@ -888,7 +891,7 @@ td.num.cash-in, td.num.cash-out, td.num.cash-voided { white-space: nowrap; }
 .letterhead-preview { position: relative; width: 210px; aspect-ratio: 210 / 297; flex: none; background: #fff;
   border: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
 .letterhead-preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.letterhead-text-area { position: absolute; border: 1.5px dashed var(--brand); background: rgba(23, 103, 200, 0.07);
+.letterhead-text-area { position: absolute; border: 1.5px dashed var(--brand); background: rgba(0, 0, 0, 0.03);
   display: flex; align-items: flex-start; justify-content: center; }
 .letterhead-text-area span { font-size: 0.7rem; color: var(--brand); background: #fff; padding: 0 0.3rem; margin-top: 0.3rem; }
 .letterhead-form { flex: 1 1 280px; min-width: 0; }
