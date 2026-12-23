@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, letterhead
 from app.bps import activity_by_name
 from app.db import get_db
 from app.deps import CurrentUser, get_current_user, require_admin_or_titular, require_roles, utcnow
@@ -140,6 +140,126 @@ def delete_clinic_logo(
         raise _NO_LOGO
     clinic.logo, clinic.logo_content_type, clinic.logo_updated_at = None, None, None
     audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="clinic.logo_remove",
+                 entity_type="clinic", entity_id=clinic.id, request=request)
+    db.commit()
+    return clinic
+
+
+# ---------- Membrete de los informes ----------
+
+_NO_LETTERHEAD = HTTPException(status.HTTP_404_NOT_FOUND, detail="La clínica no tiene membrete.")
+
+
+class LetterheadSettingsIn(BaseModel):
+    """Márgenes (en mm) donde va el texto del informe y si el membrete va en todas las hojas."""
+    margin_top: int
+    margin_bottom: int
+    margin_left: int
+    margin_right: int
+    all_pages: bool = True
+
+
+@router.get("/clinic/letterhead")
+def get_clinic_letterhead(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Imagen de la hoja membretada (fondo de los informes impresos). Lo ve cualquier usuario
+    de la clínica. La dirección lleva ?v=<fecha de subida>, así que se puede guardar en caché."""
+    data = db.scalar(select(Clinic.letterhead_image).where(Clinic.id == user.clinic_id))
+    if data is None:
+        raise _NO_LETTERHEAD
+    return Response(content=data, media_type="image/png",
+                    headers={"Cache-Control": "private, max-age=86400",
+                             "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/clinic/letterhead", response_model=ClinicDetailOut)
+async def upload_clinic_letterhead(
+    request: Request,
+    user: CurrentUser = Depends(require_admin_or_titular),
+    db: Session = Depends(get_db),
+):
+    """Sube (o reemplaza) la plantilla membretada: el cuerpo es el PDF tal cual (hoja A4, hasta
+    5 MB; se usa la primera hoja). El sistema sugiere los márgenes según dónde hay dibujo; después se
+    pueden ajustar con PUT /clinic/letterhead/settings."""
+    too_big = HTTPException(413, detail=f"La plantilla supera el máximo de "
+                                        f"{letterhead.PDF_MAX_BYTES // (1024 * 1024)} MB.")
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > letterhead.PDF_MAX_BYTES:
+        raise too_big
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > letterhead.PDF_MAX_BYTES:
+            raise too_big
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data:
+        raise HTTPException(422, detail="El archivo está vacío.")
+    if not data.startswith(b"%PDF-"):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                            detail="La plantilla tiene que ser un archivo PDF.")
+    try:
+        rendered = letterhead.render(data)
+    except letterhead.LetterheadError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    clinic = db.get(Clinic, user.clinic_id)
+    clinic.letterhead_pdf, clinic.letterhead_image = data, rendered.png
+    clinic.letterhead_updated_at = utcnow()
+    m = rendered.margins
+    clinic.letterhead_margin_top, clinic.letterhead_margin_bottom = m["top"], m["bottom"]
+    clinic.letterhead_margin_left, clinic.letterhead_margin_right = m["left"], m["right"]
+    clinic.letterhead_all_pages = True
+    audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="clinic.letterhead_update",
+                 entity_type="clinic", entity_id=clinic.id, details={"count": len(data)}, request=request)
+    db.commit()
+    return clinic
+
+
+@router.put("/clinic/letterhead/settings", response_model=ClinicDetailOut)
+def update_clinic_letterhead_settings(
+    payload: LetterheadSettingsIn,
+    request: Request,
+    user: CurrentUser = Depends(require_admin_or_titular),
+    db: Session = Depends(get_db),
+):
+    """Cambia los márgenes del texto y si el membrete va en todas las hojas o solo en la primera."""
+    clinic = db.get(Clinic, user.clinic_id)
+    if clinic.letterhead_updated_at is None:
+        raise _NO_LETTERHEAD
+    before = {"top": clinic.letterhead_margin_top, "bottom": clinic.letterhead_margin_bottom,
+              "left": clinic.letterhead_margin_left, "right": clinic.letterhead_margin_right,
+              "all_pages": clinic.letterhead_all_pages}
+    margins = {"top": payload.margin_top, "bottom": payload.margin_bottom,
+               "left": payload.margin_left, "right": payload.margin_right}
+    try:
+        letterhead.check_margins(margins)
+    except letterhead.LetterheadError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    clinic.letterhead_margin_top, clinic.letterhead_margin_bottom = margins["top"], margins["bottom"]
+    clinic.letterhead_margin_left, clinic.letterhead_margin_right = margins["left"], margins["right"]
+    clinic.letterhead_all_pages = payload.all_pages
+    audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="clinic.letterhead_settings",
+                 entity_type="clinic", entity_id=clinic.id,
+                 details={"fields": sorted(k for k, v in {**margins, "all_pages": payload.all_pages}.items()
+                                           if before[k] != v)}, request=request)
+    db.commit()
+    return clinic
+
+
+@router.delete("/clinic/letterhead", response_model=ClinicDetailOut)
+def delete_clinic_letterhead(
+    request: Request,
+    user: CurrentUser = Depends(require_admin_or_titular),
+    db: Session = Depends(get_db),
+):
+    """Quita el membrete: los informes vuelven a salir con el logo y el nombre de la clínica."""
+    clinic = db.get(Clinic, user.clinic_id)
+    if clinic.letterhead_updated_at is None:
+        raise _NO_LETTERHEAD
+    clinic.letterhead_pdf = clinic.letterhead_image = clinic.letterhead_updated_at = None
+    clinic.letterhead_margin_top = clinic.letterhead_margin_bottom = None
+    clinic.letterhead_margin_left = clinic.letterhead_margin_right = None
+    clinic.letterhead_all_pages = True
+    audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="clinic.letterhead_remove",
                  entity_type="clinic", entity_id=clinic.id, request=request)
     db.commit()
     return clinic

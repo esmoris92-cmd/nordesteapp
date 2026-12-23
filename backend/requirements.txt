@@ -10,3 +10,4 @@ pydantic>=2.7,<3.0           # validación de datos
 pydantic-settings>=2.3,<3.0  # lectura de configuración desde .env
 argon2-cffi>=23.1,<26.0      # hash seguro de contraseñas (Argon2id)
 pypdf>=6.0,<7.0             # completar el formulario PDF de AYEX del BPS (solo Python)
+pypdfium2>=5.0,<6.0         # convertir en imagen la hoja membretada (PDF) de cada clínica

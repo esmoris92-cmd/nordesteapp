@@ -405,12 +405,30 @@ tfoot .grand-total td, tfoot .grand-total th { border-top: 2px solid var(--line)
 .print-table th, .print-table td { border-bottom: 1px solid #ccc; padding: 0.35rem 0.4rem; text-align: left; }
 .print-footer { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid #ccc; color: #555; }
 @page { size: A4; margin: 18mm 16mm; }
+
+/* Informe sobre el membrete de la clínica (PrintPage.tsx, LetterheadLayout). En pantalla se ve
+   como una hoja A4; al imprimir, la imagen va de fondo y el recuadro repite sus márgenes en
+   cada hoja. */
+.letterhead-page { background: #e9edf2; min-height: 100vh; padding: 1.5rem 1rem; color: #111; }
+.letterhead-page .print-toolbar { max-width: 210mm; margin: 0 auto 1rem; }
+.letterhead-warning { flex-basis: 100%; color: #8a5a00; }
+.letterhead-sheet { position: relative; box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto;
+  background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18); isolation: isolate;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.letterhead-img { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1;
+  pointer-events: none; user-select: none; }
+.letterhead-title { font-size: 1.3rem; margin: 0 0 0.8rem; }
+.letterhead-sheet h2 { font-size: 1.05rem; margin: 1.2rem 0 0.5rem; }
 @media print {
   .no-print { display: none !important; }
   body, .print-page { background: #fff; }
   .print-page { padding: 0; max-width: none; }
   .print-body, .print-facts { break-inside: auto; }
   .print-signature, .print-signatures { break-inside: avoid; }
+  .letterhead-page { background: #fff; padding: 0; min-height: 0; }
+  .letterhead-sheet { margin: 0; min-height: 0; box-shadow: none; }
+  /* En todas las hojas: la imagen fija se repite en cada hoja impresa. */
+  .letterhead-sheet.all-pages .letterhead-img { position: fixed; }
 }
 
 /* ---------- Agenda en grilla ---------- */
@@ -866,6 +884,18 @@ td.num.cash-in, td.num.cash-out, td.num.cash-voided { white-space: nowrap; }
 
 /* Pestañas Antecedentes, Diagnóstico, Encuadre y Abordaje. */
 .section-intro { margin: 0 0 0.75rem; }
+.letterhead-editor { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; margin: 0.5rem 0 1rem; }
+.letterhead-preview { position: relative; width: 210px; aspect-ratio: 210 / 297; flex: none; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.letterhead-preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.letterhead-text-area { position: absolute; border: 1.5px dashed var(--brand); background: rgba(23, 103, 200, 0.07);
+  display: flex; align-items: flex-start; justify-content: center; }
+.letterhead-text-area span { font-size: 0.7rem; color: var(--brand); background: #fff; padding: 0 0.3rem; margin-top: 0.3rem; }
+.letterhead-form { flex: 1 1 280px; min-width: 0; }
+.letterhead-margins { display: grid; grid-template-columns: repeat(2, minmax(100px, 1fr)); gap: 0 1rem; }
+.letterhead-pages { border: none; padding: 0; margin: 0.4rem 0 0.6rem; }
+.letterhead-pages legend { padding: 0; margin-bottom: 0.3rem; }
+.letterhead-pages .checkbox { margin: 0.25rem 0; }
 .logo-preview { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.5rem 0 1rem; }
 .logo-preview img { max-height: 80px; max-width: 260px; object-fit: contain; background: #fff;
   border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; }

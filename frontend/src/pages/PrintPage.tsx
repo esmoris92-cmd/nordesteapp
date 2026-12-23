@@ -7,7 +7,7 @@ import {
   AFFILIATION_LABELS, ageFrom, fmtDate, fmtDateTime, fullName, PATIENT_STATUS_LABELS, SEX_LABELS,
 } from "../labels";
 import { useSession } from "../session";
-import type { Guardian, Institution, PatientDetail, Report } from "../types";
+import type { Clinic, Guardian, Institution, PatientDetail, Report } from "../types";
 import { ageText, answered, type Anamnesis, type Version } from "./AnamnesisPanel";
 import { ANAMNESIS_SECTIONS } from "./anamnesisForm";
 
@@ -16,8 +16,83 @@ export function clinicLogoUrl(updatedAt: string): string {
   return `/api/clinic/logo?v=${encodeURIComponent(updatedAt)}`;
 }
 
-function PrintLayout({ title, health = false, children }: { title: string; health?: boolean; children: ReactNode }) {
+/** Dirección de la imagen del membrete (la primera hoja del PDF que subió la clínica). */
+export function clinicLetterheadUrl(updatedAt: string): string {
+  return `/api/clinic/letterhead?v=${encodeURIComponent(updatedAt)}`;
+}
+
+/** Márgenes del membrete en mm (los que eligió la clínica o, si falta alguno, unos comunes). */
+export function letterheadMargins(clinic: Clinic) {
+  return {
+    top: clinic.letterhead_margin_top ?? 25,
+    bottom: clinic.letterhead_margin_bottom ?? 20,
+    left: clinic.letterhead_margin_left ?? 20,
+    right: clinic.letterhead_margin_right ?? 20,
+  };
+}
+
+/** Safari no repite los márgenes en cada hoja al imprimir: con membrete conviene Chrome. */
+const IS_SAFARI = typeof navigator !== "undefined"
+  && /safari/i.test(navigator.userAgent) && !/chrome|chromium|crios|edg|firefox|fxios/i.test(navigator.userAgent);
+
+/** Informe sobre la hoja membretada de la clínica. La imagen del membrete va de fondo (en
+ * todas las hojas o solo en la primera) y el texto respeta los márgenes que eligió la clínica.
+ * Al imprimir, la hoja no lleva márgenes propios (@page margin 0): los pone el recuadro del
+ * texto, que los repite en cada hoja (box-decoration-break: clone). */
+function LetterheadLayout({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+  const { clinic } = useSession();
+  const m = letterheadMargins(clinic);
+  const allPages = clinic.letterhead_all_pages !== false;
+  // Solo en la primera hoja: las demás empiezan a 20 mm del borde (o antes, si el membrete
+  // deja menos lugar arriba); el resto del lugar del membrete lo ocupa un espacio en la primera.
+  const padTop = allPages ? m.top : Math.min(m.top, 20);
+  return (
+    <div className="letterhead-page">
+      <style>{"@page { size: A4; margin: 0; }"}</style>
+      <div className="print-toolbar no-print">
+        <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+          Imprimir o guardar como PDF
+        </button>
+        <button type="button" className="btn" onClick={() => window.close()}>Cerrar</button>
+        <span className="muted small">
+          En el diálogo de impresión, elegí "Guardar como PDF" para obtener el archivo. Dejá los márgenes en
+          "Predeterminados" y la escala en 100 %.
+        </span>
+        {IS_SAFARI && (
+          <span className="letterhead-warning small">
+            Con membrete, el informe sale mejor impreso desde Google Chrome: Safari no siempre respeta los márgenes
+            a partir de la segunda hoja.
+          </span>
+        )}
+      </div>
+      <div className={`letterhead-sheet${allPages ? " all-pages" : ""}`}
+           style={{ padding: `${padTop}mm ${m.right}mm ${m.bottom}mm ${m.left}mm` }}>
+        <img className="letterhead-img" src={clinicLetterheadUrl(clinic.letterhead_updated_at!)} alt="" />
+        {padTop < m.top && <div aria-hidden="true" style={{ height: `${m.top - padTop}mm` }} />}
+        <h1 className="letterhead-title">{title}</h1>
+        {children}
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+function PrintLayout({ title, health = false, letterhead = false, children }: {
+  title: string; health?: boolean;
+  /** true = si la clínica subió membrete, se imprime sobre él (por ahora, solo los informes). */
+  letterhead?: boolean;
+  children: ReactNode;
+}) {
   const { clinic, user } = useSession();
+  const footer = (
+    <footer className="print-footer small">
+      Impreso el {fmtDateTime(new Date().toISOString())} por {user.full_name}. Documento
+      confidencial: contiene datos personales{health || title.startsWith("Informe") ? " y de salud" : ""}.
+    </footer>
+  );
+  if (letterhead && clinic.letterhead_updated_at) {
+    return <LetterheadLayout title={title} footer={footer}>{children}</LetterheadLayout>;
+  }
   return (
     <div className="print-page">
       <div className="print-toolbar no-print">
@@ -42,10 +117,7 @@ function PrintLayout({ title, health = false, children }: { title: string; healt
         <h1>{title}</h1>
       </header>
       {children}
-      <footer className="print-footer small">
-        Impreso el {fmtDateTime(new Date().toISOString())} por {user.full_name}. Documento
-        confidencial: contiene datos personales{health || title.startsWith("Informe") ? " y de salud" : ""}.
-      </footer>
+      {footer}
     </div>
   );
 }
@@ -102,7 +174,7 @@ export function PrintReport({ reportId }: { reportId: string }) {
   // Informes generados: firman todos los que intervienen; los demás, solo el autor.
   const signers = r.signers.length > 0 ? r.signers : [{ name: r.author_name, specialty: null }];
   return (
-    <PrintLayout title={`Informe: ${r.title}`}>
+    <PrintLayout title={`Informe: ${r.title}`} letterhead>
       {patient.data && <PatientLine patient={patient.data} />}
       <dl className="print-facts">
         <dt>{signers.length > 1 ? "Profesionales" : "Profesional"}</dt>

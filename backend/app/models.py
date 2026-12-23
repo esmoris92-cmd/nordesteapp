@@ -189,6 +189,19 @@ class Clinic(Base):
     logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     logo_content_type: Mapped[str | None] = mapped_column(String(20))
     logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Membrete (app/letterhead.py): plantilla A4 en PDF que sale de fondo en los informes
+    # impresos. Se guarda el PDF original y la imagen de su primera hoja (la que se imprime).
+    letterhead_pdf: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    letterhead_image: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    letterhead_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Márgenes en mm: dónde va el texto del informe sobre el membrete.
+    letterhead_margin_top: Mapped[int | None] = mapped_column(SmallInteger)
+    letterhead_margin_bottom: Mapped[int | None] = mapped_column(SmallInteger)
+    letterhead_margin_left: Mapped[int | None] = mapped_column(SmallInteger)
+    letterhead_margin_right: Mapped[int | None] = mapped_column(SmallInteger)
+    # True = el membrete va en todas las hojas; False = solo en la primera.
+    letterhead_all_pages: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True,
+                                                       server_default="true")
     created_at: Mapped[datetime] = _created_at()
 
     @property

@@ -14,7 +14,7 @@ Qué hay adentro (el LEEME.txt que se genera lo explica para la clínica):
 * ``pacientes/<Apellido, Nombre (id)>/``: historia clínica completa, anamnesis e informes en HTML
   (se abren con el navegador y se imprimen o guardan como PDF) y los archivos adjuntos con su
   nombre original.
-* ``clinica/``: logo y títulos de los profesionales.
+* ``clinica/``: logo, membrete de los informes (``membrete.pdf``) y títulos de los profesionales.
 * ``LEEME.txt`` y ``huellas-sha256.txt`` (para comprobar que nada se dañó al copiarlo).
 
 Qué NO lleva nunca: contraseñas (ni sus hashes), sesiones, tokens, códigos del celular, ni
@@ -542,6 +542,8 @@ class _ClinicExporter:
         if self.clinic.logo:
             self.logo_name = "logo" + _EXTENSIONS.get(self.clinic.logo_content_type or "", ".png")
             self.zip.write_bytes(f"clinica/{self.logo_name}", self.clinic.logo, stored=True)
+        if self.clinic.letterhead_pdf:
+            self.zip.write_bytes("clinica/membrete.pdf", self.clinic.letterhead_pdf)
         t = self.table("19-titulos-profesionales", [
             "id", "id_usuario", "profesional", "nombre_original", "tipo", "tamano_bytes", "subido",
             "reemplazado", "sha256", "ruta_en_el_zip", "estado_de_la_copia"])
@@ -577,6 +579,12 @@ class _ClinicExporter:
             ("Funciones deshabilitadas", ", ".join(f.label for f in FEATURES if f.key in disabled) or "Ninguna"),
             ("Alta en Nordeste", self.local(c.created_at)), ("Suspendida desde", self.local(c.suspended_at)),
             ("Logo", f"clinica/{self.logo_name}" if self.logo_name else "Sin logo"),
+            ("Membrete de los informes", "clinica/membrete.pdf" if c.letterhead_pdf else "Sin membrete"),
+            ("Márgenes del membrete (mm: arriba, abajo, izquierda, derecha)",
+             f"{c.letterhead_margin_top}, {c.letterhead_margin_bottom}, {c.letterhead_margin_left}, "
+             f"{c.letterhead_margin_right}" if c.letterhead_pdf else None),
+            ("Membrete en", ("Todas las hojas" if c.letterhead_all_pages else "Solo la primera hoja")
+             if c.letterhead_pdf else None),
         ]:
             t.add([k, v])
         t.close()
@@ -1094,7 +1102,8 @@ class _ClinicExporter:
               "datos-csv/", "  Las mismas tablas en formato CSV (texto UTF-8 separado por comas), con el texto",
               "  completo. Es el formato para importar los datos en otro sistema. Para MIRAR los datos usá",
               "  las planillas: si abrís un CSV con Excel, puede mostrar mal algunos textos.", "",
-              "clinica/", "  Logo de la clínica y títulos de los profesionales (cada uno en su carpeta).", "",
+              "clinica/", "  Logo de la clínica, membrete de los informes (membrete.pdf, si había) y títulos de los",
+              "  profesionales (cada uno en su carpeta).", "",
               "huellas-sha256.txt", "  Una «huella» de cada archivo. Sirve para comprobar que nada se dañó o cambió: en",
               "  una Mac, en la Terminal, `shasum -a 256 ARCHIVO`; en Windows, `certutil -hashfile ARCHIVO",
               "  SHA256`. El resultado tiene que ser igual al que figura en la lista.", "",

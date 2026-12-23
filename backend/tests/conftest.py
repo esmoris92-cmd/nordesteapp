@@ -194,6 +194,9 @@ class ApiClient:
     def post(self, url, **kw):
         return self._write("POST", url, **kw)
 
+    def put(self, url, **kw):
+        return self._write("PUT", url, **kw)
+
     def patch(self, url, **kw):
         return self._write("PATCH", url, **kw)
 
