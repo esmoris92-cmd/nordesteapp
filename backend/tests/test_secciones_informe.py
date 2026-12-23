@@ -48,7 +48,8 @@ def test_shared_sections_have_versions(world, login, db):
 def test_each_professional_has_own_abordaje(world, login, db):
     _give_mateo_access(world, db)
     lucia, mateo = login(world.lucia), login(world.mateo)
-    body = {"abordaje": "Abordaje ficticio", "en_suma": "En suma ficticio", "sugerencias": "Continuar"}
+    body = {"abordaje": "Abordaje ficticio", "en_suma": "En suma ficticio", "sugerencias": "Continuar",
+            "sugerencias_institucion": "Ubicarlo cerca del pizarrón"}
     assert lucia.post(_url(world, "abordaje"), json={"data": body}).status_code == 201
     # El de Mateo es otro (no choca con el de Lucía aunque no indique versión base).
     r = mateo.post(_url(world, "abordaje"), json={"data": {"abordaje": "Abordaje TO ficticio"}})
