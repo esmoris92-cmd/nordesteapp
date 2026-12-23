@@ -37,7 +37,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "antecedentes": ("texto",),
     "diagnostico": ("texto",),
     "encuadre": ("texto",),
-    "abordaje": ("abordaje", "en_suma", "sugerencias"),
+    "abordaje": ("abordaje", "en_suma", "sugerencias", "sugerencias_institucion"),
 }
 MAX_CHARS = 20000
 

@@ -1,5 +1,5 @@
 // Vistas para imprimir o guardar como PDF (con el diálogo de impresión del navegador).
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { api } from "../api";
 import { ErrorBox, Loading } from "../components";
 import { useAsync } from "../hooks";
@@ -7,9 +7,11 @@ import {
   AFFILIATION_LABELS, ageFrom, fmtDate, fmtDateTime, fullName, PATIENT_STATUS_LABELS, SEX_LABELS,
 } from "../labels";
 import { useSession } from "../session";
-import type { Clinic, Guardian, Institution, PatientDetail, Report } from "../types";
+import type { Clinic, ClinicDetail, Guardian, Institution, PatientDetail, Report } from "../types";
 import { ageText, answered, type Anamnesis, type Version } from "./AnamnesisPanel";
 import { ANAMNESIS_SECTIONS } from "./anamnesisForm";
+import { patientFacts, placeAndDate } from "./reportBuilder";
+import { parseReport, type ReportBlock } from "./reportLayout";
 
 /** Dirección del logo de la clínica; cambia cada vez que se sube uno nuevo (así no queda el viejo en caché). */
 export function clinicLogoUrl(updatedAt: string): string {
@@ -39,7 +41,7 @@ const IS_SAFARI = typeof navigator !== "undefined"
  * todas las hojas o solo en la primera) y el texto respeta los márgenes que eligió la clínica.
  * Al imprimir, la hoja no lleva márgenes propios (@page membrete, en styles.css): los pone el recuadro del
  * texto, que los repite en cada hoja (box-decoration-break: clone). */
-function LetterheadLayout({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+function LetterheadLayout({ children }: { children: ReactNode }) {
   const { clinic } = useSession();
   const m = letterheadMargins(clinic);
   const allPages = clinic.letterhead_all_pages !== false;
@@ -68,30 +70,16 @@ function LetterheadLayout({ title, children, footer }: { title: string; children
            style={{ padding: `${padTop}mm ${m.right}mm ${m.bottom}mm ${m.left}mm` }}>
         <img className="letterhead-img" src={clinicLetterheadUrl(clinic.letterhead_updated_at!)} alt="" />
         {padTop < m.top && <div aria-hidden="true" style={{ height: `${m.top - padTop}mm` }} />}
-        <h1 className="letterhead-title">{title}</h1>
         {children}
-        {footer}
       </div>
     </div>
   );
 }
 
-function PrintLayout({ title, health = false, letterhead = false, children }: {
-  title: string; health?: boolean;
-  /** true = si la clínica subió membrete, se imprime sobre él (por ahora, solo los informes). */
-  letterhead?: boolean;
-  children: ReactNode;
+function PrintLayout({ title, health = false, children }: {
+  title: string; health?: boolean; children: ReactNode;
 }) {
   const { clinic, user } = useSession();
-  const footer = (
-    <footer className="print-footer small">
-      Impreso el {fmtDateTime(new Date().toISOString())} por {user.full_name}. Documento
-      confidencial: contiene datos personales{health || title.startsWith("Informe") ? " y de salud" : ""}.
-    </footer>
-  );
-  if (letterhead && clinic.letterhead_updated_at) {
-    return <LetterheadLayout title={title} footer={footer}>{children}</LetterheadLayout>;
-  }
   return (
     <div className="print-page">
       <div className="print-toolbar no-print">
@@ -116,55 +104,67 @@ function PrintLayout({ title, health = false, letterhead = false, children }: {
         <h1>{title}</h1>
       </header>
       {children}
-      {footer}
+      <footer className="print-footer small">
+        Impreso el {fmtDateTime(new Date().toISOString())} por {user.full_name}. Documento
+        confidencial: contiene datos personales{health ? " y de salud" : ""}.
+      </footer>
     </div>
   );
 }
 
-function PatientLine({ patient }: { patient: PatientDetail }) {
-  const age = ageFrom(patient.birth_date);
+/** Hoja de un informe: sobre el membrete de la clínica o, si no subió uno, con su logo centrado. */
+function ReportLayout({ children }: { children: ReactNode }) {
+  const { clinic } = useSession();
+  if (clinic.letterhead_updated_at) return <LetterheadLayout>{children}</LetterheadLayout>;
   return (
-    <dl className="print-facts">
-      <dt>Paciente</dt><dd>{fullName(patient)}</dd>
-      <dt>Documento</dt><dd>{patient.document_number ?? "—"}</dd>
-      <dt>Fecha de nacimiento</dt>
-      <dd>{patient.birth_date ? `${fmtDate(patient.birth_date)}${age !== null ? ` (${age} años)` : ""}` : "—"}</dd>
-      <dt>Tipo de afiliación</dt><dd>{AFFILIATION_LABELS[patient.affiliation]}</dd>
-    </dl>
+    <div className="print-page">
+      <div className="print-toolbar no-print">
+        <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+          Imprimir o guardar como PDF
+        </button>
+        <button type="button" className="btn" onClick={() => window.close()}>Cerrar</button>
+        <span className="muted small">
+          En el diálogo de impresión, elegí "Guardar como PDF" para obtener el archivo.
+        </span>
+      </div>
+      <header className="report-logo">
+        {clinic.logo_updated_at
+          ? <img src={clinicLogoUrl(clinic.logo_updated_at)} alt={`Logo de ${clinic.name}`} />
+          : <strong>{clinic.name}</strong>}
+      </header>
+      {children}
+    </div>
   );
 }
 
-/** Una línea es un título si está escrita en mayúsculas ("DIAGNÓSTICO", "EN SUMA",
- * "ABORDAJE DE FONOAUDIOLOGÍA — Lic. Ana": lo que va después de " — " puede tener minúsculas). */
-export function isHeadingLine(line: string): boolean {
-  const head = line.trim().split(" — ")[0];
-  if (!head || head.length > 120) return false;
-  const letters = head.replace(/[^\p{L}]/gu, "");
-  return letters.length >= 3 && head === head.toLocaleUpperCase("es");
-}
-
-/** Texto del informe tal cual, con los títulos en mayúsculas también en negrita. */
-function ReportText({ text }: { text: string }) {
-  const lines = text.split("\n");
-  return (
-    <>
-      {lines.map((line, i) => (
-        <Fragment key={i}>
-          {isHeadingLine(line) ? <strong className="print-heading">{line}</strong> : line}
-          {i < lines.length - 1 && "\n"}
-        </Fragment>
-      ))}
-    </>
-  );
+function Block({ block: b }: { block: ReportBlock }) {
+  switch (b.kind) {
+    case "date": return <p className="report-date">{b.text}</p>;
+    case "fact": return <p className="report-fact"><strong>{b.label}:</strong> {b.value}</p>;
+    case "heading": return <h2 className={b.underline ? "underlined" : undefined}>{b.text}</h2>;
+    case "subheading": return <h3 className={b.gap ? "gap" : undefined}>{b.text}</h3>;
+    case "list": return <ul>{b.items.map((item, i) => <li key={i}>{item}</li>)}</ul>;
+    case "text": return (
+      <p className={b.gap ? "gap" : undefined}>
+        {b.lead && <><strong>{b.lead} <em>{b.emphasis}</em></strong>, </>}{b.text}
+      </p>
+    );
+  }
 }
 
 export function PrintReport({ reportId }: { reportId: string }) {
   const report = useAsync(() => api.get<Report>(`/reports/${reportId}`), [reportId]);
-  const patient = useAsync(
-    () => (report.data ? api.get<PatientDetail>(`/patients/${report.data.patient_id}`) : Promise.resolve(null)),
-    [report.data?.patient_id],
+  const patientId = report.data?.patient_id;
+  // Datos de la ficha: solo hacen falta si el informe no los trae escritos (los hechos en blanco).
+  const record = useAsync(
+    () => (patientId ? Promise.all([
+      api.get<PatientDetail>(`/patients/${patientId}`),
+      api.get<ClinicDetail>("/clinic").catch(() => null),
+      api.get<Institution[]>(`/patients/${patientId}/institutions`).catch(() => [] as Institution[]),
+    ]) : Promise.resolve(null)),
+    [patientId],
   );
-  if (report.loading || patient.loading) return <Loading />;
+  if (report.loading || record.loading) return <Loading />;
   if (!report.data) return <ErrorBox message={report.error ?? "Informe no encontrado."} />;
   const r = report.data;
   if (r.status !== "final") {
@@ -172,26 +172,33 @@ export function PrintReport({ reportId }: { reportId: string }) {
   }
   // Informes generados: firman todos los que intervienen; los demás, solo el autor.
   const signers = r.signers.length > 0 ? r.signers : [{ name: r.author_name, specialty: null }];
+  const blocks = parseReport(r.content, signers);
+  const hasFacts = blocks.some((b) => b.kind === "fact");
+  if (!hasFacts && !record.data) return <ErrorBox message={record.error ?? "Paciente no encontrado."} />;
+  const when = new Date(r.finalized_at ?? r.updated_at);
+  const date: ReportBlock = blocks.find((b) => b.kind === "date")
+    ?? { kind: "date", text: placeAndDate(record.data?.[1] ?? null, when) };
+  const facts: ReportBlock[] = hasFacts || !record.data ? []
+    : patientFacts(record.data[0], record.data[2], undefined, when)
+      .map(([label, value]) => ({ kind: "fact", label, value }));
+  const body = [...facts, ...blocks.filter((b) => b.kind !== "date")];
   return (
-    <PrintLayout title={`Informe: ${r.title}`} letterhead>
-      {patient.data && <PatientLine patient={patient.data} />}
-      <dl className="print-facts">
-        <dt>{signers.length > 1 ? "Profesionales" : "Profesional"}</dt>
-        <dd>{signers.map((s) => s.name).join(", ")}</dd>
-        <dt>Finalizado</dt><dd>{r.finalized_at ? fmtDateTime(r.finalized_at) : "—"}</dd>
-      </dl>
-      <div className="print-body"><ReportText text={r.content} /></div>
-      {/* Un espacio de firma por cada profesional que interviene. */}
-      <div className="print-signatures">
-        {signers.map((s) => (
-          <div key={s.name} className="print-signature">
-            <span>{s.name}</span>
-            {s.specialty && <span className="small">{s.specialty}</span>}
-            <span className="muted small">Firma</span>
-          </div>
-        ))}
-      </div>
-    </PrintLayout>
+    <ReportLayout>
+      <article className="report-doc">
+        <Block block={date} />
+        <h1>{r.title}</h1>
+        {body.map((b, i) => <Block key={i} block={b} />)}
+        {/* Un espacio de firma por cada profesional que interviene. */}
+        <div className="report-signatures">
+          {signers.map((s, i) => (
+            <div key={i} className="report-signature">
+              <span>{s.name}</span>
+              {s.specialty && <span>{s.specialty}</span>}
+            </div>
+          ))}
+        </div>
+      </article>
+    </ReportLayout>
   );
 }
 

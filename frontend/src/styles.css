@@ -396,14 +396,36 @@ tfoot .grand-total td, tfoot .grand-total th { border-top: 2px solid var(--line)
 .print-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1.25rem; margin: 0 0 1rem; }
 .print-facts dt { color: #555; }
 .print-facts dd { margin: 0; font-weight: 500; }
-.print-body { white-space: pre-wrap; line-height: 1.6; border-top: 1px solid #ccc; padding-top: 1rem; }
-.print-heading { font-weight: 700; letter-spacing: 0.02em; }
 .print-signatures { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 2.5rem; }
 .print-signature { margin: 3.5rem 0 0; width: 240px; border-top: 1px solid #333; padding-top: 0.3rem;
   display: flex; flex-direction: column; text-align: center; }
 .print-table { width: 100%; border-collapse: collapse; }
 .print-table th, .print-table td { border-bottom: 1px solid #ccc; padding: 0.35rem 0.4rem; text-align: left; }
 .print-footer { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid #ccc; color: #555; }
+/* Informes: la estructura de los que ya usa el Centro (reportLayout.ts decide qué es cada renglón).
+   Medidas en pt porque es un documento para papel. */
+.report-doc { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 11pt; line-height: 1.4;
+  color: #000; text-align: justify; overflow-wrap: break-word; }
+.report-doc p, .report-doc ul { margin: 0; orphans: 2; widows: 2; }
+.report-doc p.gap { margin-top: 10pt; }
+.report-doc p:has(+ ul) { break-after: avoid; }
+.report-doc .report-date { text-align: right; margin-bottom: 20pt; }
+.report-doc h1 { font: inherit; font-weight: 700; line-height: 1.7; text-align: center; text-transform: uppercase;
+  letter-spacing: normal; color: inherit; margin: 0 0 24pt; text-wrap: balance; }
+.report-doc .report-fact { margin-bottom: 10pt; }
+.report-doc h2, .report-doc h3 { font: inherit; font-weight: 700; letter-spacing: normal; color: inherit;
+  text-align: left; break-after: avoid; }
+.report-doc h2 { margin: 16pt 0 8pt; }
+.report-doc h2.underlined { text-decoration: underline; }
+.report-doc h3 { margin: 0; }
+.report-doc h3.gap { margin-top: 12pt; }
+.report-doc ul { list-style: disc; padding-left: 14mm; margin: 8pt 0; }
+.report-doc li { margin: 0; padding-left: 2mm; }
+.report-signatures { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 0 8mm; margin-top: 12pt; }
+.report-signature { flex: 0 1 50mm; margin-top: 24mm; border-top: 1px solid #000; padding-top: 6pt; display: flex;
+  flex-direction: column; gap: 6pt; text-align: center; break-inside: avoid; }
+.report-logo { text-align: center; margin-bottom: 24pt; }
+.report-logo img { max-height: 40mm; max-width: 80mm; object-fit: contain; }
 @page { size: A4; margin: 18mm 16mm; }
 /* Con membrete la hoja va sin márgenes propios. Tiene que estar acá y no en un <style> de la
    página: la política de seguridad (CSP) de la app bloquea los estilos en línea. */
@@ -420,13 +442,12 @@ tfoot .grand-total td, tfoot .grand-total th { border-top: 2px solid var(--line)
   -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .letterhead-img { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1;
   pointer-events: none; user-select: none; }
-.letterhead-title { font-size: 1.3rem; margin: 0 0 0.8rem; }
-.letterhead-sheet h2 { font-size: 1.05rem; margin: 1.2rem 0 0.5rem; }
 @media print {
   .no-print { display: none !important; }
-  body, .print-page { background: #fff; }
+  /* !important: el fondo de color de la app no tiene que asomar debajo de la última hoja. */
+  html, body, .print-page { background: #fff !important; }
   .print-page { padding: 0; max-width: none; }
-  .print-body, .print-facts { break-inside: auto; }
+  .print-facts { break-inside: auto; }
   .print-signature, .print-signatures { break-inside: avoid; }
   .letterhead-page { page: membrete; background: #fff; padding: 0; min-height: 0; }
   .letterhead-sheet { margin: 0; min-height: 0; box-shadow: none; }

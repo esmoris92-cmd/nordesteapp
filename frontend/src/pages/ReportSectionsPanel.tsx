@@ -67,6 +67,7 @@ export const ABORDAJE_FIELDS: FieldDef[] = [
   { key: "abordaje", label: "Abordaje", rows: 14 },
   { key: "en_suma", label: "En suma", rows: 5 },
   { key: "sugerencias", label: "Sugerencias", rows: 5 },
+  { key: "sugerencias_institucion", label: "Sugerencias para la institución educativa", rows: 4 },
 ];
 
 /** "Abordaje de Terapia ocupacional" y, si hay más de un profesional de esa profesión, su nombre. */
@@ -254,7 +255,7 @@ function SectionEditor({ patientId, section, title, fields, current, draftKey, o
         )}
         {fields.map((f) => (
           <Field key={f.key} label={fields.length === 1 ? title : f.label}
-                 hint={f === fields[0] ? "Hasta 20.000 caracteres por cuadro. Durante las pruebas, solo datos ficticios." : undefined}>
+                 hint={f === fields[0] ? "Hasta 20.000 caracteres por cuadro. En el informe, los renglones que empiezan con «- » salen como viñetas y un renglón corto terminado en «:» sale como subtítulo. Durante las pruebas, solo datos ficticios." : undefined}>
             {(id, hint) => (
               <textarea id={id} aria-describedby={hint} rows={f.rows} maxLength={20000}
                         value={parsed.data[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} />

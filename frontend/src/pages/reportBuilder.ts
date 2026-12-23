@@ -26,6 +26,40 @@ function joinList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 }
 
+/** "Montevideo, agosto de 2026." */
+export function placeAndDate(clinic: ClinicDetail | null, today: Date): string {
+  const place = clinic?.address_department || clinic?.address_locality;
+  const month = MONTHS[today.getMonth()];
+  return place ? `${place}, ${month} de ${today.getFullYear()}.`
+               : `${month.charAt(0).toUpperCase()}${month.slice(1)} de ${today.getFullYear()}.`;
+}
+
+/** Datos del paciente que encabezan el informe: [etiqueta, valor], solo los que están cargados. */
+export function patientFacts(patient: PatientDetail, institutions: Institution[], grade: string | undefined,
+                             today: Date): [string, string][] {
+  const schools = institutions.filter((i) => i.is_current).map((i) => i.name).join(" / ");
+  const facts: [string, string | null][] = [
+    ["Nombre", fullName(patient)],
+    ["C.I.", patient.document_number],
+    ["Fecha de nacimiento", patient.birth_date && fmtDate(patient.birth_date)],
+    ["Edad cronológica", yearsOld(patient.birth_date, today)],
+    ["Institución educativa", [grade, schools].filter(Boolean).join(" en ")],
+  ];
+  return facts.filter((f): f is [string, string] => !!f[1]);
+}
+
+const isBullet = (line: string) => /^\s*[-–•●*]\s/.test(line);
+
+/** Cada renglón como viñeta (los que terminan en ":" quedan como están: presentan una lista). */
+function asBullets(body: string): string {
+  return body.split("\n").map((l) => l.trim()).filter(Boolean)
+    .map((l) => (isBullet(l) || l.endsWith(":") ? l : `- ${l}`)).join("\n");
+}
+
+// Comienzos de oración que pasan a minúscula detrás de "Desde Terapia ocupacional, …". El resto
+// queda igual, porque puede ser un nombre o una sigla.
+const LOWERABLE = /^(Se|El|La|Los|Las|Un|Una|En|A|Al|Con|Su|Sus|Es|Ha|Si|Durante|Presenta|Continúa|Muestra|Logra|Actualmente)(?= )/;
+
 export interface GeneratedReport {
   title: string;
   content: string;
@@ -50,45 +84,38 @@ export function buildReport({ patient, clinic, sections, institutions, grade, to
   if (!diagnostico && !antecedentes && !encuadre && abordajes.length === 0) return null;
 
   const blocks: string[] = [];
-  const place = clinic?.address_department || clinic?.address_locality;
-  const month = MONTHS[today.getMonth()];
-  blocks.push(place ? `${place}, ${month} de ${today.getFullYear()}.`
-                    : `${month.charAt(0).toUpperCase()}${month.slice(1)} de ${today.getFullYear()}.`);
+  blocks.push(placeAndDate(clinic, today));
 
-  const schools = institutions.filter((i) => i.is_current).map((i) => i.name).join(" / ");
-  const school = [grade, schools].filter(Boolean).join(" en ");
-  const facts = [
-    `Nombre: ${fullName(patient)}`,
-    patient.document_number && `C.I.: ${patient.document_number}`,
-    patient.birth_date && `Fecha de nacimiento: ${fmtDate(patient.birth_date)}`,
-    yearsOld(patient.birth_date, today) && `Edad cronológica: ${yearsOld(patient.birth_date, today)}`,
-    school && `Institución educativa: ${school}`,
-  ].filter(Boolean);
+  // El diagnóstico cierra los datos del paciente, en la misma línea que su etiqueta.
+  const facts = patientFacts(patient, institutions, grade, today).map(([label, value]) => `${label}: ${value}`);
+  if (diagnostico) facts.push(`Diagnóstico:${isBullet(diagnostico) ? "\n" : " "}${diagnostico}`);
   blocks.push(facts.join("\n"));
 
   // Títulos en mayúsculas; el nombre del profesional ("— Lic. Ana") queda como está.
   const upper = (h: string) => { const [first, ...rest] = h.split(" — "); return [first.toUpperCase(), ...rest].join(" — "); };
   const section = (heading: string, body: string) => { if (body) blocks.push(`${upper(heading)}\n${body}`); };
-  section("Diagnóstico", diagnostico);
   section("Antecedentes", antecedentes);
   section("Encuadre", encuadre);
   for (const a of abordajes) section(abordajeTitle(a, abordajes), a.current!.data.abordaje?.trim() ?? "");
 
-  // "En suma" y "Sugerencias": lo de cada profesional; con más de uno, se indica de quién es.
-  const merged = (key: string) => {
-    const parts = abordajes
-      .map((a) => [a, a.current!.data[key]?.trim() ?? ""] as [AbordajeState, string])
-      .filter(([, body]) => body);
-    if (parts.length <= 1) return parts.map(([, body]) => body).join("");
-    return parts.map(([a, body]) => `${a.specialty_name ?? a.owner_name}:\n${body}`).join("\n\n");
+  const written = (key: string) => abordajes
+    .map((a) => [a, a.current!.data[key]?.trim() ?? ""] as [AbordajeState, string])
+    .filter(([, body]) => body);
+  // "En suma": un párrafo por profesional; con más de uno, cada uno empieza con "Desde <profesión>,".
+  const summary = (a: AbordajeState, body: string) => {
+    if (/^Desde\b/.test(body)) return body;
+    if (!a.specialty_name || isBullet(body)) return `${a.specialty_name ?? a.owner_name}:\n${body}`;
+    const same = abordajes.filter((x) => x.specialty_name === a.specialty_name).length > 1;
+    const from = `Desde ${a.specialty_name}${same ? ` (${a.owner_name})` : ""}`;
+    return `${from}, ${body.replace(LOWERABLE, (w) => w.toLowerCase())}`;
   };
-  section("En suma", merged("en_suma"));
-  section("Sugerencias", merged("sugerencias"));
-
-  if (abordajes.length > 0) {
-    blocks.push(`Profesionales intervinientes:\n${abordajes
-      .map((a) => `${a.owner_name}${a.specialty_name ? ` — ${a.specialty_name}` : ""}`).join("\n")}`);
-  }
+  const summaries = written("en_suma");
+  section("En suma", summaries.length === 1 ? summaries[0][1]
+    : summaries.map(([a, body]) => summary(a, body)).join("\n\n"));
+  // Las sugerencias de todos van en una sola lista. Quiénes intervienen sale en las firmas.
+  const bullets = (key: string) => written(key).map(([, body]) => asBullets(body)).join("\n");
+  section("Sugerencias", bullets("sugerencias"));
+  section("Sugerencias para la institución educativa", bullets("sugerencias_institucion"));
 
   const specialties = [...new Set(abordajes.map((a) => a.specialty_name).filter((s): s is string => !!s))];
   let title = specialties.length ? `Informe de evolución de ${joinList(specialties)}` : "Informe de evolución";
