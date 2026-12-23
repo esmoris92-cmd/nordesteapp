@@ -77,6 +77,15 @@ export interface Clinic {
   features: Feature[];
   /** Cuándo se subió el logo; null = la clínica no tiene logo. */
   logo_updated_at?: string | null;
+  /** Membrete de los informes impresos: cuándo se subió (null = sin membrete). */
+  letterhead_updated_at?: string | null;
+  /** Márgenes en mm donde va el texto del informe sobre el membrete. */
+  letterhead_margin_top?: number | null;
+  letterhead_margin_bottom?: number | null;
+  letterhead_margin_left?: number | null;
+  letterhead_margin_right?: number | null;
+  /** true = el membrete va en todas las hojas; false = solo en la primera. */
+  letterhead_all_pages?: boolean;
 }
 
 export type ClinicKind = "clinic" | "independent";

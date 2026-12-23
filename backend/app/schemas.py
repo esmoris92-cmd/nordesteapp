@@ -207,6 +207,13 @@ class ClinicOut(Out):
     kind: str = "clinic"  # "clinic" o "independent" (espacio de profesional independiente)
     features: list[str] = []  # funciones habilitadas para la clínica (app/features.py)
     logo_updated_at: datetime | None = None  # None = sin logo; si no, cuándo se subió
+    # Membrete de los informes impresos (app/letterhead.py). None = sin membrete.
+    letterhead_updated_at: datetime | None = None
+    letterhead_margin_top: int | None = None
+    letterhead_margin_bottom: int | None = None
+    letterhead_margin_left: int | None = None
+    letterhead_margin_right: int | None = None
+    letterhead_all_pages: bool = True
 
 
 class UserOut(Out):

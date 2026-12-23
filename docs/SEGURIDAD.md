@@ -46,6 +46,9 @@ como tercera capa, y ejecutar las tareas de fondo (hoy no hay) siempre filtradas
 * El **logo de la clínica** (PNG o JPG de hasta 1 MB, se comprueba por su contenido; no se
   aceptan SVG) lo sube o quita solo Administración y queda en la auditoría. Lo ve cualquier
   usuario de la clínica, para el encabezado de lo que se imprime (`tests/test_logo_clinica.py`).
+* El **membrete de los informes** (PDF en A4 de hasta 5 MB) lo sube, ajusta o quita solo
+  Administración y queda en la auditoría. Los usuarios de la clínica reciben una imagen de la
+  primera hoja, no el PDF original (`tests/test_membrete.py`).
 * Los permisos se validan **en el servidor en cada petición**; ocultar botones en la
   interfaz es solo comodidad.
 * **Acceso compartido:** un paciente tiene como máximo un profesional *responsable*,

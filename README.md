@@ -58,6 +58,7 @@ los cambios de uno no pasan al otro.
   autorizados; no se borran, se retiran con motivo.
 - **Informes profesionales:** borrador editable que queda fijo al finalizarse; los finalizados
   se pueden **imprimir o guardar en PDF**, igual que la ficha del paciente.
+  Administración puede subir la **hoja membretada** de la clínica (PDF en A4) para que salgan sobre ella.
 - **Informe mensual** de sesiones por profesional y tipo de afiliación (realizadas, ausentes,
   canceladas, pacientes atendidos), separado por sucursal y exportable a Excel. Recepción ve
   su sucursal; administración, la sucursal activa o todas (con un total por sucursal); cada

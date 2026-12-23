@@ -90,6 +90,8 @@ clínica. Nunca se cargan datos de demostración.
 2. *Usuarios*: crea las cuentas de Recepción (una por sucursal) y de cada profesional, y
    asígnales sus sucursales.
 3. *Clínica*: carga el logo, teléfono, dirección y los datos del BPS.
+4. En la misma pestaña, *Membrete de los informes*: sube la hoja membretada (PDF en A4) y
+   revisa los márgenes. Los informes se imprimen sobre esa hoja; conviene usar Google Chrome.
 
 Para actualizar el servidor con cambios nuevos (después de guardarlos en Git), repite el
 mismo comando o usa `scripts/servidor/actualizar.sh` (pide `NORDESTE_SSH` y `NORDESTE_SITIO`):

@@ -128,7 +128,9 @@ def purge_clinic(db: Session, clinic: Clinic) -> PurgeResult:
         for attr in ("bps_provider_number", "bps_company_number", "phone", "email", "address_street",
                      "address_number", "address_locality", "address_department", "address_annex",
                      "transport_included", "monthly_budget", "ayex_fee", "logo", "logo_content_type",
-                     "logo_updated_at"):
+                     "logo_updated_at", "letterhead_pdf", "letterhead_image",
+                     "letterhead_updated_at", "letterhead_margin_top", "letterhead_margin_bottom",
+                     "letterhead_margin_left", "letterhead_margin_right"):
             setattr(clinic, attr, None)
         db.flush()
     except Exception:

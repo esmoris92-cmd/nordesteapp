@@ -8,7 +8,7 @@ import { hasFeature, isIndependent, useSession } from "../session";
 import { notify } from "../toast";
 import { BpsFields, bpsForm, bpsMissing, bpsPayload, useBpsLists, type BpsForm } from "./BpsFields";
 import { DocumentViewer } from "./FilesPanel";
-import { clinicLogoUrl } from "./PrintPage";
+import { clinicLetterheadUrl, clinicLogoUrl, letterheadMargins } from "./PrintPage";
 import type {
   Appointment, AvailabilityBlock, Branch, ClinicDetail, Degree, Professional, ResponsiblePatient, Specialty, User,
 } from "../types";
@@ -95,7 +95,7 @@ export function UsersPage() {
         ))}
       </nav>
       <div role="tabpanel">
-        {tab === "clinica" && <><ClinicCard /><LogoCard /></>}
+        {tab === "clinica" && <><ClinicCard /><LogoCard /><LetterheadCard /></>}
         {tab === "sucursales" && (
           <BranchesCard branches={allBranches} loading={branches.loading} error={branches.error}
                         onChanged={() => { branches.reload(); users.reload(); }} />
@@ -444,6 +444,163 @@ export function LogoCard() {
         )}
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? "Guardando…" : hasLogo ? "Cambiar logo" : "Subir logo"}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+const LETTERHEAD_MAX_MB = 5;
+type MarginKey = "top" | "bottom" | "left" | "right";
+const MARGIN_FIELDS: [MarginKey, string, number, number][] = [
+  ["top", "Arriba", 5, 150], ["bottom", "Abajo", 5, 150], ["left", "Izquierda", 5, 60], ["right", "Derecha", 5, 60],
+];
+
+/** Membrete de los informes: la clínica sube su hoja membretada (PDF, A4) y los informes
+ * impresos salen sobre ella. Los márgenes marcan dónde va el texto (el sistema los sugiere al subir
+ * la hoja). Solo los informes: la ficha, la anamnesis y lo demás siguen saliendo con el logo. */
+export function LetterheadCard() {
+  const { clinic, refresh } = useSession();
+  const place = isIndependent(clinic) ? "del consultorio" : "de la clínica";
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, run } = useAction();
+  const has = Boolean(clinic.letterhead_updated_at);
+  const saved = letterheadMargins(clinic);
+  const savedAll = clinic.letterhead_all_pages !== false;
+  const [draft, setDraft] = useState<{ margins: Record<MarginKey, string>; all: boolean } | null>(null);
+  const margins: Record<MarginKey, string> = draft?.margins
+    ?? { top: String(saved.top), bottom: String(saved.bottom), left: String(saved.left), right: String(saved.right) };
+  const allPages = draft ? draft.all : savedAll;
+  const num = (k: MarginKey) => Number(margins[k]);
+  // Para la vista previa: si un número no sirve todavía (por ejemplo, a medio escribir), el guardado.
+  const preview = Object.fromEntries(MARGIN_FIELDS.map(([k, , lo, hi]) => {
+    const v = num(k);
+    return [k, Number.isFinite(v) && v >= lo && v <= hi ? v : saved[k]];
+  })) as Record<MarginKey, number>;
+
+  function setMargin(key: MarginKey, value: string) {
+    setDraft({ margins: { ...margins, [key]: value }, all: allPages });
+  }
+
+  async function upload(file: File) {
+    const ok = await run(async () => {
+      if (file.type && file.type !== "application/pdf") {
+        throw new ApiError(415, "El membrete tiene que ser un archivo PDF.");
+      }
+      if (file.size > LETTERHEAD_MAX_MB * 1024 * 1024) {
+        throw new ApiError(413, `La plantilla supera el máximo de ${LETTERHEAD_MAX_MB} MB.`);
+      }
+      await uploadFile("/clinic/letterhead", file, {}, { quiet: true });
+    });
+    if (input.current) input.current.value = "";
+    if (ok) {
+      setDraft(null);
+      notify(has ? "Membrete reemplazado. Revisá los márgenes sugeridos." : "Membrete guardado. Revisá los márgenes sugeridos.");
+      await refresh().catch(() => undefined);
+    }
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const ok = await run(async () => {
+      for (const [k, label, lo, hi] of MARGIN_FIELDS) {
+        const v = num(k);
+        if (!Number.isInteger(v) || v < lo || v > hi) {
+          throw new ApiError(422, `El margen «${label}» tiene que ser un número entero entre ${lo} y ${hi} mm.`);
+        }
+      }
+      await api.put("/clinic/letterhead/settings", {
+        margin_top: num("top"), margin_bottom: num("bottom"), margin_left: num("left"), margin_right: num("right"),
+        all_pages: allPages,
+      });
+    });
+    if (ok) {
+      setDraft(null);
+      notify("Márgenes del membrete guardados.");
+      await refresh().catch(() => undefined);
+    }
+  }
+
+  async function remove() {
+    if (!await askConfirm("¿Quitar el membrete? Los informes van a volver a salir con el logo y el nombre "
+                          + (isIndependent(clinic) ? "del consultorio." : "de la clínica."),
+                          { confirmLabel: "Quitar membrete" })) return;
+    const ok = await run(async () => { await api.del("/clinic/letterhead"); });
+    if (ok) {
+      setDraft(null);
+      notify("Membrete quitado.");
+      await refresh().catch(() => undefined);
+    }
+  }
+
+  return (
+    <Card title="Membrete de los informes">
+      <p className="muted small">
+        Subí la hoja membretada {place} en PDF, tamaño A4 (si la tenés en Word: Archivo → Guardar como → PDF).
+        Los informes impresos o guardados como PDF salen sobre esa hoja, y el texto va dentro de los márgenes
+        que marques acá. Si el PDF tiene varias hojas, se usa la primera. Hasta {LETTERHEAD_MAX_MB} MB.
+        La ficha, la anamnesis y los demás documentos siguen saliendo con el logo.
+      </p>
+      <ErrorBox message={error} />
+      {!has && <p><Badge>Sin membrete</Badge> Por ahora los informes salen con el logo y el nombre {place}.</p>}
+      {has && (
+        <div className="letterhead-editor">
+          <div className="letterhead-preview" aria-label="Vista previa de la hoja con el lugar del texto">
+            <img src={clinicLetterheadUrl(clinic.letterhead_updated_at!)} alt={`Membrete ${place}`} />
+            <div className="letterhead-text-area" style={{
+              top: `${(preview.top / 297) * 100}%`, bottom: `${(preview.bottom / 297) * 100}%`,
+              left: `${(preview.left / 210) * 100}%`, right: `${(preview.right / 210) * 100}%`,
+            }}>
+              <span>Texto del informe</span>
+            </div>
+          </div>
+          <form className="letterhead-form" onSubmit={save}>
+            <p className="small">
+              <strong>Márgenes del texto (en mm).</strong> El recuadro punteado muestra dónde va el texto. El sistema los
+              sugirió según el dibujo de la hoja; ajustalos si hace falta.
+            </p>
+            <div className="letterhead-margins">
+              {MARGIN_FIELDS.map(([key, label, lo, hi]) => (
+                <Field key={key} label={label}>
+                  {(id) => (
+                    <input id={id} type="number" inputMode="numeric" min={lo} max={hi} step={1} required
+                           value={margins[key]} onChange={(e) => setMargin(key, e.target.value)} />
+                  )}
+                </Field>
+              ))}
+            </div>
+            <fieldset className="letterhead-pages">
+              <legend className="small"><strong>¿En qué hojas va el membrete?</strong></legend>
+              <label className="checkbox">
+                <input type="radio" name="letterhead-pages" checked={allPages}
+                       onChange={() => setDraft({ margins, all: true })} />
+                En todas las hojas
+              </label>
+              <label className="checkbox">
+                <input type="radio" name="letterhead-pages" checked={!allPages}
+                       onChange={() => setDraft({ margins, all: false })} />
+                Solo en la primera (las demás hojas salen en blanco, con márgenes comunes arriba)
+              </label>
+            </fieldset>
+            <p className="muted small">Subido el {fmtDateTime(clinic.letterhead_updated_at!)}.</p>
+            <div className="form-actions">
+              {draft && <button type="button" className="btn" onClick={() => setDraft(null)}>Descartar cambios</button>}
+              <button type="submit" className="btn btn-primary" disabled={busy || !draft}>
+                {busy ? "Guardando…" : "Guardar márgenes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      <div className="form-actions">
+        <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1}
+               aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
+        {has && (
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>Quitar membrete</button>
+        )}
+        <button type="button" className={has ? "btn" : "btn btn-primary"} disabled={busy}
+                onClick={() => input.current?.click()}>
+          {busy ? "Guardando…" : has ? "Cambiar membrete" : "Subir membrete (PDF)"}
         </button>
       </div>
     </Card>
