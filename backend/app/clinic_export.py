@@ -426,7 +426,7 @@ class _ClinicExporter:
         self.now = datetime.now(self.tz)
         self.workdir = workdir
         self.independent = self.clinic.kind == ClinicKind.independent.value
-        self.root = f"lumen-exportacion-{_slug(self.clinic.name)}-{self.now:%Y-%m-%d}"
+        self.root = f"nordeste-exportacion-{_slug(self.clinic.name)}-{self.now:%Y-%m-%d}"
         self.path = workdir / f"{self.root}.zip"
         self.zip = _Zip(self.path, self.root, self.now.replace(tzinfo=None))
         self.tables: list[_Table] = []

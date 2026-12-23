@@ -214,7 +214,7 @@ def test_excel_and_audit_without_personal_data(world, login, db):
     data = _statement([_row("22222222", 5149, "BRUNO - INVENTADO")])
     r = _upload(admin, data, URL + "/xlsx")
     assert r.status_code == 200, r.text
-    assert 'lumen-control-pagos-bps-09-2026.xlsx' in r.headers["content-disposition"]
+    assert 'nordeste-control-pagos-bps-09-2026.xlsx' in r.headers["content-disposition"]
     sheet = zipfile.ZipFile(io.BytesIO(r.content)).read("xl/worksheets/sheet1.xml").decode()
     assert "Pago menor" in sheet and "22222222" in sheet and "-3089" in sheet
     db.expire_all()

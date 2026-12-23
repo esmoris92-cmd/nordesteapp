@@ -71,7 +71,7 @@ def test_export_to_excel(world, login, db):
     _setup(db, world)
     r = login(world.admin_a).get(f"{URL}/export", params={"month": "2026-09"})
     assert r.status_code == 200
-    assert r.headers["content-disposition"] == 'attachment; filename="lumen-informe-2026-09-central.xlsx"'
+    assert r.headers["content-disposition"] == 'attachment; filename="nordeste-informe-2026-09-central.xlsx"'
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         sheet = zf.read("xl/worksheets/sheet1.xml").decode()
     assert "TOTAL" in sheet and "Tutela Militar" in sheet and "Ana" not in sheet  # sin nombres de pacientes

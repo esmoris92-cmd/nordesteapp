@@ -452,7 +452,7 @@ def download_template(user: CurrentUser = Depends(staff_only)):
     content = "﻿" + ";".join(TEMPLATE_COLUMNS) + "\r\n"
     return Response(
         content=content.encode("utf-8"), media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="lumen-pacientes-modelo.csv"',
+        headers={"Content-Disposition": 'attachment; filename="nordeste-pacientes-modelo.csv"',
                  "X-Content-Type-Options": "nosniff"},
     )
 
@@ -500,7 +500,7 @@ async def download_error_rows(
     content = await run_in_threadpool(_error_rows_csv, db, user, data, request)
     return Response(
         content=content, media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="lumen-pacientes-con-errores.csv"',
+        headers={"Content-Disposition": 'attachment; filename="nordeste-pacientes-con-errores.csv"',
                  "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
 

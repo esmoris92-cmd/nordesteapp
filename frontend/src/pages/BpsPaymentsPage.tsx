@@ -63,7 +63,7 @@ export function BpsPaymentsPage() {
     if (!file || !result) return;
     const month = result.months.length ? result.months[result.months.length - 1].replace("/", "-") : "mes";
     await run(async () => {
-      await uploadAndDownload("/bps-payments/check/xlsx", file, `lumen-control-pagos-bps-${month}.xlsx`);
+      await uploadAndDownload("/bps-payments/check/xlsx", file, `nordeste-control-pagos-bps-${month}.xlsx`);
     });
   }
 
