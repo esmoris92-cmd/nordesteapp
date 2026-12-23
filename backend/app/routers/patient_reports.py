@@ -7,7 +7,8 @@
 Un borrador anterior al último finalizado no cuenta: los borradores no se pueden borrar, y uno
 abandonado dejaría al paciente incompleto para siempre.
 
-Cada rol ve los mismos pacientes que en el listado de Pacientes. Administración y Recepción
+Solo para Administración y Recepción, que ven los mismos pacientes que en Pacientes. Los
+profesionales trabajan sus informes desde la ficha de cada paciente. Administración y Recepción
 pueden deducir que hay un informe nuevo sin terminar, pero no reciben su título, autor ni texto.
 """
 
@@ -22,8 +23,8 @@ from sqlalchemy.orm import Session, aliased
 from app import audit
 from app.branches import branch_names
 from app.db import get_db
-from app.deps import CurrentUser, get_current_user
-from app.models import Patient, PatientStatus, Report, ReportStatus
+from app.deps import CurrentUser, require_roles
+from app.models import Patient, PatientStatus, Report, ReportStatus, Role
 from app.routers.patients import _responsibles, branch_filter_id, filtered_patients
 from app.schemas import PatientReportsItem
 
@@ -84,7 +85,7 @@ def list_patient_reports(
     branch: str | None = Query(default=None, max_length=40),
     page: int = Query(default=1, ge=1, le=10000),
     page_size: int = Query(default=50, ge=1, le=200),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(require_roles(Role.admin, Role.reception)),
     db: Session = Depends(get_db),
 ):
     """Listado paginado. El total va en la cabecera ``X-Total-Count``."""
@@ -118,6 +119,5 @@ def list_patient_reports(
             report_title=final.title if final else None,
             finalized_at=final.finalized_at if final else None,
             final_count=final.total if final else 0,
-            has_draft=(draft_started is not None) if user.is_professional else None,
         ))
     return items

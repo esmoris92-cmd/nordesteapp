@@ -1,10 +1,10 @@
-// Informes por paciente: quién tiene el informe completo (verde) o incompleto (rojo), e imprimirlo.
+// Informes por paciente (Administración y Recepción): quién tiene el informe completo (verde) o incompleto (rojo), e imprimirlo.
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { Badge, Card, Empty, ErrorBox, Field, Loading } from "../components";
 import { useAsync } from "../hooks";
 import { fmtDateTime, PATIENT_STATUS_LABELS } from "../labels";
-import { isTitular, useSession } from "../session";
+import { useSession } from "../session";
 import type { PatientReportsItem } from "../types";
 
 const PAGE_SIZE = 50;
@@ -15,7 +15,7 @@ export function PatientReportsPage() {
   const [query, setQuery] = useState("");
   const [report, setReport] = useState("");
   const [status, setStatus] = useState("");
-  // "" = sucursal activa (profesionales: todos sus pacientes); "all" = todas las que puedo ver.
+  // "" = sucursal activa; "all" = todas las que puedo ver.
   const [branch, setBranch] = useState("");
   const [page, setPage] = useState(1);
   // Busca mientras se escribe (con una pausa breve para no consultar en cada letra).
@@ -35,7 +35,6 @@ export function PatientReportsPage() {
   const total = rows.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const anyFilter = Boolean(query || report || status || branch);
-  const canUploadLetterhead = user.role === "admin" || isTitular(user, clinic);
 
   /** Cambia un filtro y vuelve a la primera página. */
   const filter = (set: (value: string) => void) => (e: { target: { value: string } }) => {
@@ -63,10 +62,8 @@ export function PatientReportsPage() {
       {!clinic.letterhead_updated_at && (
         <p className="alert alert-warn">
           La clínica todavía no tiene membrete cargado: los informes salen con el logo y el nombre.{" "}
-          {canUploadLetterhead
-            ? <a href={user.role === "admin" ? "#/usuarios" : "#/consultorio"}>
-                {user.role === "admin" ? "Cargalo en Usuarios, pestaña Clínica" : "Cargalo en Mi consultorio"}
-              </a>
+          {user.role === "admin"
+            ? <a href="#/usuarios">Cargalo en Usuarios, pestaña Clínica</a>
             : "Administración puede cargarlo."}
         </p>
       )}
@@ -98,25 +95,19 @@ export function PatientReportsPage() {
               </select>
             )}
           </Field>
-          {!isTitular(user, clinic) && (
-            <Field label="Sucursal">
-              {(id) => (
-                <select id={id} value={branch} onChange={filter(setBranch)}>
-                  <option value="">
-                    {user.role === "professional" ? "Todas (mis pacientes)" : `${activeBranch.name} (actual)`}
-                  </option>
-                  {user.role !== "professional" && (
-                    <option value="all">
-                      {user.role === "reception" ? "Todas las que puedo ver" : "Todas las sucursales"}
-                    </option>
-                  )}
-                  {user.role === "admin" && branches.filter((b) => b.id !== activeBranch.id).map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          )}
+          <Field label="Sucursal">
+            {(id) => (
+              <select id={id} value={branch} onChange={filter(setBranch)}>
+                <option value="">{activeBranch.name} (actual)</option>
+                <option value="all">
+                  {user.role === "reception" ? "Todas las que puedo ver" : "Todas las sucursales"}
+                </option>
+                {user.role === "admin" && branches.filter((b) => b.id !== activeBranch.id).map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            )}
+          </Field>
           {anyFilter && (
             <button type="button" className="btn" onClick={clearFilters}>Limpiar filtros</button>
           )}
@@ -170,11 +161,6 @@ function Row({ row: r }: { row: PatientReportsItem }) {
   const surnames = [r.last_name, r.second_last_name].filter(Boolean).join(" ");
   const names = [r.first_name, r.middle_name].filter(Boolean).join(" ");
   const reportsTab = `#/pacientes/${r.patient_id}?pestana=informes`;
-  // Administración y Recepción (has_draft null) no ven los borradores.
-  const detail = !r.complete && r.report_id ? "hay uno nuevo sin terminar"
-    : r.has_draft === null ? null
-    : !r.complete ? (r.has_draft ? "en borrador" : "sin empezar")
-    : r.has_draft ? "queda un borrador anterior" : null;
   return (
     <tr>
       <td className="card-title"><a href={reportsTab}>{surnames}, {names}</a></td>
@@ -184,7 +170,7 @@ function Row({ row: r }: { row: PatientReportsItem }) {
       <td data-label="Informe">
         <span>
           <Badge tone={r.complete ? "ok" : "danger"}>{r.complete ? "Completo" : "Incompleto"}</Badge>
-          {detail && <span className="muted small block">{detail}</span>}
+          {!r.complete && r.report_id && <span className="muted small block">hay uno nuevo sin terminar</span>}
         </span>
       </td>
       <td data-label="Último finalizado">

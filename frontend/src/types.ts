@@ -292,8 +292,6 @@ export interface PatientReportsItem {
   report_title: string | null;
   finalized_at: string | null;
   final_count: number;
-  /** null = Administración y Recepción: no ven los borradores. */
-  has_draft: boolean | null;
 }
 
 export interface ReportSigner {

@@ -33,38 +33,38 @@ def _row(client, pid, **params):
 
 
 def test_complete_until_a_new_report_is_started(world, login):
-    lucia = login(world.lucia)
+    lucia, adm = login(world.lucia), login(world.admin_a)
     pid = world.patient_a.id
-    row = _row(lucia, pid)
-    assert (row["complete"], row["has_draft"], row["report_id"], row["final_count"]) == (False, False, None, 0)
+    row = _row(adm, pid)
+    assert (row["complete"], row["report_id"], row["final_count"]) == (False, None, 0)
 
     draft = _report(lucia, pid, "Primero", finalize=False)
-    row = _row(lucia, pid)
-    assert (row["complete"], row["has_draft"], row["report_id"]) == (False, True, None)
+    row = _row(adm, pid)
+    assert (row["complete"], row["report_id"]) == (False, None)
 
     lucia.post(f"/api/reports/{draft}/finalize")
-    row = _row(lucia, pid)
-    assert (row["complete"], row["has_draft"], row["report_id"], row["report_title"]) == (True, False, draft, "Primero")
+    row = _row(adm, pid)
+    assert (row["complete"], row["report_id"], row["report_title"]) == (True, draft, "Primero")
 
     # Un informe nuevo lo vuelve incompleto hasta terminarlo; se sigue imprimiendo el último finalizado.
     second = _report(lucia, pid, "Segundo", finalize=True)
-    assert _row(lucia, pid)["complete"] is True
+    assert _row(adm, pid)["complete"] is True
     third = _report(lucia, pid, "Tercero", finalize=False)
-    row = _row(lucia, pid)
-    assert (row["complete"], row["has_draft"], row["report_id"], row["final_count"]) == (False, True, second, 2)
-    assert _row(lucia, pid, report="complete") is None and _row(lucia, pid, report="incomplete")
+    row = _row(adm, pid)
+    assert (row["complete"], row["report_id"], row["final_count"]) == (False, second, 2)
+    assert _row(adm, pid, report="complete") is None and _row(adm, pid, report="incomplete")
     lucia.post(f"/api/reports/{third}/finalize")
-    assert _row(lucia, pid, report="complete")["report_id"] == third
+    assert _row(adm, pid, report="complete")["report_id"] == third
 
 
 def test_an_older_draft_does_not_undo_complete(world, login):
-    lucia = login(world.lucia)
+    lucia, adm = login(world.lucia), login(world.admin_a)
     pid = world.patient_a.id
     _report(lucia, pid, "Abandonado", finalize=False)
     final = _report(lucia, pid, "Definitivo", finalize=True)
-    row = _row(lucia, pid, report="complete")
-    assert (row["complete"], row["has_draft"], row["report_id"]) == (True, True, final)
-    assert _row(lucia, pid, report="incomplete") is None
+    row = _row(adm, pid, report="complete")
+    assert (row["complete"], row["report_id"]) == (True, final)
+    assert _row(adm, pid, report="incomplete") is None
 
 
 def test_filters_total_and_pages(world, login, db):
@@ -87,19 +87,16 @@ def test_staff_is_not_told_about_drafts(world, login):
     for user in (world.admin_a, world.reception_a):
         client = login(user)
         row = _row(client, world.patient_a.id)
-        assert row["complete"] is False and row["has_draft"] is None and row["report_id"] is None
+        assert row["complete"] is False and row["report_id"] is None
         assert "reservado" not in client.get(URL).text
 
 
-def test_each_role_sees_only_its_patients(world, login, db):
+def test_reception_and_admin_see_only_their_patients(world, login, db):
     pando = Branch(clinic_id=world.clinic_a.id, name="Pando")
     db.add(pando)
     db.commit()
     other = _patient(db, world, "DePando", branch=pando)
 
-    lucia = login(world.lucia).get(URL).json()
-    assert [r["patient_id"] for r in lucia] == [str(world.patient_a.id)]
-    assert login(world.mateo).get(URL).json() == []
     assert _row(login(world.reception_a), other.id, branch="all") is None  # AYEX de otra sucursal
 
     adm = login(world.admin_a)
@@ -107,6 +104,10 @@ def test_each_role_sees_only_its_patients(world, login, db):
     assert _row(adm, other.id) is None
     assert _row(adm, other.id, branch="all")["branch_name"] == "Pando"
     assert _row(adm, world.patient_b.id, branch="all") is None  # otra clínica
+
+
+def test_professionals_have_no_access(world, login):
+    assert login(world.lucia).get(URL).status_code == 403
 
 
 def test_requires_login_and_is_audited(world, login, db):

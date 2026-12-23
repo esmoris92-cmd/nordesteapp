@@ -198,6 +198,7 @@ function Shell() {
   // Profesional independiente: además de atender, administra su propio consultorio.
   const titular = isTitular(user, clinic);
   const can = {
+    informesPorPaciente: user.role === "admin" || user.role === "reception",
     informe: hasFeature(clinic, "informe_mensual"),
     caja: hasFeature(clinic, "caja") && (user.role === "admin" || user.role === "reception"),
     avisos: hasFeature(clinic, "avisos") && (user.role === "admin" || user.role === "reception"),
@@ -207,9 +208,9 @@ function Shell() {
   const links: [string, string][] = [
     ["inicio", "Inicio"],
     ["pacientes", "Pacientes"],
-    ["informes", "Informes por paciente"],
     ["agenda", "Agenda"],
   ];
+  if (can.informesPorPaciente) links.splice(2, 0, ["informes", "Informes por paciente"]);
   if (can.informe) links.push(["informe", "Informe mensual"]);
   if (can.caja) links.push(["caja", "Caja"]);
   if (can.avisos) links.push(["avisos", "Avisos"]);
@@ -249,7 +250,7 @@ function Shell() {
     page = <MonthlySummaryPage />;
   } else if (section === "cuenta") {
     page = <AccountPage />;
-  } else if (section === "informes") {
+  } else if (section === "informes" && can.informesPorPaciente) {
     page = <PatientReportsPage />;
   } else if (section === "pacientes") {
     page = <PatientsPage />;

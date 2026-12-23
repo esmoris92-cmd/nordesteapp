@@ -793,7 +793,6 @@ class PatientReportsItem(BaseModel):
     report_title: str | None
     finalized_at: datetime | None
     final_count: int
-    has_draft: bool | None  # None: Administración y Recepción
 
 
 class ReportSignerOut(BaseModel):
