@@ -155,7 +155,7 @@ function Block({ block: b }: { block: ReportBlock }) {
 export function PrintReport({ reportId }: { reportId: string }) {
   const report = useAsync(() => api.get<Report>(`/reports/${reportId}`), [reportId]);
   const patientId = report.data?.patient_id;
-  // Datos de la ficha: solo hacen falta si el informe no los trae escritos (los hechos en blanco).
+  // Datos de la ficha: solo hacen falta si el informe no los trae escritos (los que se escribieron en blanco).
   const record = useAsync(
     () => (patientId ? Promise.all([
       api.get<PatientDetail>(`/patients/${patientId}`),

@@ -15,9 +15,6 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
 }) {
   const reports = useAsync(() => api.get<ReportSummary[]>(`/patients/${patientId}/reports`), [patientId]);
   const [openId, setOpenId] = useState<string | null>(null);
-  // Si quedó un informe nuevo a medio escribir (por cambiar de pestaña), se reabre.
-  const [creating, setCreating] = useState(
-    () => hasDraft(`informe:${patientId}:nuevo:titulo`) || hasDraft(`informe:${patientId}:nuevo:contenido`));
   const generating = useAction();
 
   /** Junta Diagnóstico, Antecedentes, Encuadre y cada Abordaje en un borrador nuevo y lo abre. */
@@ -39,7 +36,6 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
     if (problem) { generating.setError(problem); return; }
     if (ok && createdId) {
       notify("Se generó el borrador del informe. Revisalo y finalizalo cuando esté listo.");
-      setCreating(false);
       reports.reload();
       setOpenId(createdId);
     }
@@ -49,18 +45,11 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
     <>
       <Card
         title="Informes"
-        actions={!creating && !readOnly && (
-          <>
-            {isResponsible && (
-              <button type="button" className="btn btn-primary" onClick={generate} disabled={generating.busy}
-                      title="Arma un borrador con Diagnóstico, Antecedentes, Encuadre y el Abordaje de cada profesional">
-                {generating.busy ? "Generando…" : "Generar informe"}
-              </button>
-            )}
-            <button type="button" className="btn" onClick={() => { setCreating(true); setOpenId(null); }}>
-              Nuevo informe en blanco
-            </button>
-          </>
+        actions={isResponsible && !readOnly && (
+          <button type="button" className="btn btn-primary" onClick={generate} disabled={generating.busy}
+                  title="Arma un borrador con Diagnóstico, Antecedentes, Encuadre y el Abordaje de cada profesional">
+            {generating.busy ? "Generando…" : "Generar informe"}
+          </button>
         )}
       >
         <p className="muted small">
@@ -70,8 +59,8 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
               ? <>«Generar informe» arma un borrador con lo cargado en Diagnóstico, Antecedentes, Encuadre y
                 Abordaje (y los datos de la ficha). Para finalizarlo tienen que estar los abordajes de todos los
                 profesionales del paciente. Al finalizarlo queda fijo.</>
-              : <>El informe conjunto lo genera y finaliza el profesional responsable del paciente: vos escribí tu parte
-                en la pestaña Abordaje (al guardarla, le llega un aviso). Acá podés hacer un informe propio en blanco.</>}
+              : <>El informe lo genera y finaliza el profesional responsable del paciente: vos escribí tu parte
+                en la pestaña Abordaje (al guardarla, le llega un aviso).</>}
         </p>
         <ErrorBox message={generating.error} />
         {reports.loading && <Loading />}
@@ -83,7 +72,7 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
           <ul className="list">
             {reports.data.map((r) => (
               <li key={r.id}>
-                <button type="button" className="link" onClick={() => { setOpenId(r.id); setCreating(false); }}>
+                <button type="button" className="link" onClick={() => setOpenId(r.id)}>
                   {r.title}
                 </button>{" "}
                 <Badge tone={r.status === "final" ? "ok" : "warn"}>{REPORT_STATUS_LABELS[r.status]}</Badge>
@@ -93,52 +82,37 @@ export function ReportsPanel({ patientId, readOnly = false, isResponsible = fals
           </ul>
         )}
       </Card>
-      {creating && (
-        <ReportEditor
-          patientId={patientId}
-          onClose={(id) => { setCreating(false); reports.reload(); if (id) setOpenId(id); }}
-        />
-      )}
       {openId && <ReportView key={openId} reportId={openId} onChanged={reports.reload}
                              onClose={() => setOpenId(null)} />}
     </>
   );
 }
 
-function ReportEditor({ patientId, report, onClose }: {
-  patientId: string; report?: Report; onClose: (id?: string) => void;
-}) {
-  const base = report ? `informe:${report.id}` : `informe:${patientId}:nuevo`;
-  const [title, setTitle, discardTitle] = useDraft(`${base}:titulo`, report?.title ?? "");
-  const [content, setContent, discardContent] = useDraft(`${base}:contenido`, report?.content ?? "");
+function ReportEditor({ report, onClose }: { report: Report; onClose: () => void }) {
+  const base = `informe:${report.id}`;
+  const [title, setTitle, discardTitle] = useDraft(`${base}:titulo`, report.title);
+  const [content, setContent, discardContent] = useDraft(`${base}:contenido`, report.content);
   const { busy, error, run } = useAction();
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => { boxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
   const discard = () => { discardTitle(); discardContent(); };
-  const changed = title !== (report?.title ?? "") || content !== (report?.content ?? "");
+  const changed = title !== report.title || content !== report.content;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    let id: string | undefined;
     const ok = await run(async () => {
-      if (report) {
-        await api.patch(`/reports/${report.id}`, { title, content });
-        id = report.id;
-      } else {
-        const created = await api.post<Report>(`/patients/${patientId}/reports`, { title, content });
-        id = created.id;
-      }
+      await api.patch(`/reports/${report.id}`, { title, content });
     });
     if (ok) {
       notify("Borrador del informe guardado.");
       discard();
-      onClose(id);
+      onClose();
     }
   }
 
   return (
     <div ref={boxRef}>
-    <Card title={report ? "Editar borrador" : "Nuevo informe"}>
+    <Card title="Editar borrador">
       <form onSubmit={submit}>
         <ErrorBox message={error} />
         <Field label="Título" required>
@@ -149,7 +123,7 @@ function ReportEditor({ patientId, report, onClose }: {
         </Field>
         <Field label="Contenido" required hint="Durante las pruebas, solo datos ficticios.">
           {(id, hint) => (
-            <textarea id={id} aria-describedby={hint} required rows={report ? 24 : 10} maxLength={60000}
+            <textarea id={id} aria-describedby={hint} required rows={24} maxLength={60000}
                       value={content} onChange={(e) => setContent(e.target.value)} />
           )}
         </Field>
@@ -157,7 +131,7 @@ function ReportEditor({ patientId, report, onClose }: {
           <button type="button" className="btn" onClick={async () => {
             if (changed && !await confirmDiscard(title + content)) return;
             discard();
-            onClose(report?.id);
+            onClose();
           }}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? "Guardando…" : "Guardar borrador"}
@@ -200,7 +174,7 @@ function ReportView({ reportId, onChanged, onClose }: {
 
   if (editing) {
     return (
-      <ReportEditor patientId={r.patient_id} report={r}
+      <ReportEditor report={r}
                     onClose={() => { setEditing(false); report.reload(); onChanged(); }} />
     );
   }
