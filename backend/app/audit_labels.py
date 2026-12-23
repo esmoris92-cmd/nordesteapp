@@ -74,6 +74,7 @@ AUDIT_ACTION_LABELS: dict[str, str] = {
     "report_section.save": "Antecedentes, diagnóstico, encuadre o abordaje guardado",
     "report.participation": "Informe: profesional marcado como que participa o no",
     "report.list": "Consulta de informes",
+    "report.by_patient": "Consulta del listado de informes por paciente",
     "report.create": "Informe creado",
     "report.view": "Consulta de informe",
     "report.update": "Informe editado",

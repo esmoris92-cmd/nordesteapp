@@ -18,7 +18,7 @@ from app.config import BACKEND_DIR, get_settings
 from app.routers import (
     agenda, anamnesis, audit_log, report_sections, auth, ayex_form, bps_payments, bps_schedule, cash, clinical, dashboard, degrees, files, goals, guardians, institutions,
     monthly_summary, notices, owner_auth, owner_clinics, owner_export, owner_insights, owner_lifecycle,
-    patient_export, patient_import, patients, users,
+    patient_export, patient_import, patient_reports, patients, users,
 )
 from app.schemas import validation_message
 
@@ -37,7 +37,7 @@ app = FastAPI(
 )
 
 for module in (auth, users, patient_import, patient_export, patients, guardians, institutions, agenda,
-               clinical, anamnesis, report_sections, files, goals, audit_log, dashboard, monthly_summary, ayex_form, degrees, bps_schedule, notices,
+               clinical, patient_reports, anamnesis, report_sections, files, goals, audit_log, dashboard, monthly_summary, ayex_form, degrees, bps_schedule, notices,
                owner_auth, owner_clinics, owner_insights, owner_export, owner_lifecycle, cash, bps_payments):
     app.include_router(module.router)
 

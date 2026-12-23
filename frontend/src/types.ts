@@ -275,6 +275,25 @@ export interface ReportSummary {
   generated: boolean;
 }
 
+/** Renglón de "Informes por paciente". */
+export interface PatientReportsItem {
+  patient_id: string;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string;
+  second_last_name: string | null;
+  document_number: string | null;
+  branch_name: string | null;
+  responsible_name: string | null;
+  /** Tiene un informe finalizado y no se empezó otro después. */
+  complete: boolean;
+  /** El último finalizado: es el que se imprime desde el listado. */
+  report_id: string | null;
+  report_title: string | null;
+  finalized_at: string | null;
+  final_count: number;
+}
+
 export interface ReportSigner {
   user_id: string;
   name: string;
