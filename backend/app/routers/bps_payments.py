@@ -240,7 +240,7 @@ async def check_payments_xlsx(request: Request, user: CurrentUser = Depends(staf
     db.commit()
     tz = ZoneInfo("America/Montevideo")
     month = result.months[-1].replace("/", "-") if result.months else f"{datetime.now(tz):%m-%Y}"
-    filename = f"lumen-control-pagos-bps-{month}.xlsx"
+    filename = f"nordeste-control-pagos-bps-{month}.xlsx"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -206,6 +206,6 @@ def export_monthly_summary(
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="lumen-informe-{month}{_file_suffix(summary)}.xlsx"',
+        headers={"Content-Disposition": f'attachment; filename="nordeste-informe-{month}{_file_suffix(summary)}.xlsx"',
                  "X-Content-Type-Options": "nosniff"},
     )

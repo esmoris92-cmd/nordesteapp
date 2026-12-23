@@ -72,7 +72,7 @@ def export_patients(
     audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="patient.export",
                  entity_type="patient", details={"count": len(patients)}, request=request)
     db.commit()
-    filename = f"lumen-pacientes-{date.today():%Y-%m-%d}.xlsx"
+    filename = f"nordeste-pacientes-{date.today():%Y-%m-%d}.xlsx"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

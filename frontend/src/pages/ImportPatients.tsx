@@ -58,7 +58,7 @@ export function ImportPatients({ source, onClose }: {
   async function downloadErrors() {
     if (!file) return;
     await run(async () => {
-      await uploadAndDownload("/patient-import/errors", file, "lumen-pacientes-con-errores.csv");
+      await uploadAndDownload("/patient-import/errors", file, "nordeste-pacientes-con-errores.csv");
     });
   }
 
