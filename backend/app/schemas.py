@@ -788,12 +788,12 @@ class PatientReportsItem(BaseModel):
     document_number: str | None
     branch_name: str | None
     responsible_name: str | None
-    complete: bool  # tiene al menos un informe finalizado
+    complete: bool  # tiene un informe finalizado y no se empezó otro después
     report_id: uuid.UUID | None  # el último finalizado: es el que se imprime
     report_title: str | None
     finalized_at: datetime | None
     final_count: int
-    has_draft: bool | None  # None: el rol no puede saber de los borradores
+    has_draft: bool | None  # None: Administración y Recepción
 
 
 class ReportSignerOut(BaseModel):

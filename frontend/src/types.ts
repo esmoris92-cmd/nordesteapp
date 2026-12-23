@@ -285,14 +285,14 @@ export interface PatientReportsItem {
   document_number: string | null;
   branch_name: string | null;
   responsible_name: string | null;
-  /** Tiene al menos un informe finalizado. */
+  /** Tiene un informe finalizado y no se empezó otro después. */
   complete: boolean;
   /** El último finalizado: es el que se imprime desde el listado. */
   report_id: string | null;
   report_title: string | null;
   finalized_at: string | null;
   final_count: number;
-  /** null = Administración y Recepción: no se les informa si hay borradores. */
+  /** null = Administración y Recepción: no ven los borradores. */
   has_draft: boolean | null;
 }
 

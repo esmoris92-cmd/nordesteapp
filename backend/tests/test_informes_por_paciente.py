@@ -32,7 +32,7 @@ def _row(client, pid, **params):
     return next((r for r in client.get(URL, params=params).json() if r["patient_id"] == str(pid)), None)
 
 
-def test_complete_only_with_a_finalized_report(world, login):
+def test_complete_until_a_new_report_is_started(world, login):
     lucia = login(world.lucia)
     pid = world.patient_a.id
     row = _row(lucia, pid)
@@ -46,11 +46,25 @@ def test_complete_only_with_a_finalized_report(world, login):
     row = _row(lucia, pid)
     assert (row["complete"], row["has_draft"], row["report_id"], row["report_title"]) == (True, False, draft, "Primero")
 
-    # Se imprime el último finalizado; un borrador nuevo no quita lo completo.
+    # Un informe nuevo lo vuelve incompleto hasta terminarlo; se sigue imprimiendo el último finalizado.
     second = _report(lucia, pid, "Segundo", finalize=True)
-    _report(lucia, pid, "Tercero", finalize=False)
+    assert _row(lucia, pid)["complete"] is True
+    third = _report(lucia, pid, "Tercero", finalize=False)
     row = _row(lucia, pid)
-    assert (row["complete"], row["has_draft"], row["report_id"], row["final_count"]) == (True, True, second, 2)
+    assert (row["complete"], row["has_draft"], row["report_id"], row["final_count"]) == (False, True, second, 2)
+    assert _row(lucia, pid, report="complete") is None and _row(lucia, pid, report="incomplete")
+    lucia.post(f"/api/reports/{third}/finalize")
+    assert _row(lucia, pid, report="complete")["report_id"] == third
+
+
+def test_an_older_draft_does_not_undo_complete(world, login):
+    lucia = login(world.lucia)
+    pid = world.patient_a.id
+    _report(lucia, pid, "Abandonado", finalize=False)
+    final = _report(lucia, pid, "Definitivo", finalize=True)
+    row = _row(lucia, pid, report="complete")
+    assert (row["complete"], row["has_draft"], row["report_id"]) == (True, True, final)
+    assert _row(lucia, pid, report="incomplete") is None
 
 
 def test_filters_total_and_pages(world, login, db):

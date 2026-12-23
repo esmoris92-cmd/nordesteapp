@@ -1,18 +1,23 @@
 """Informes por paciente: un renglón por paciente que dice si su informe está completo.
 
-* Completo: el paciente tiene al menos un informe FINALIZADO.
-* Incompleto: no tiene ninguno (hay solo borradores, o no se empezó).
+* Completo: tiene un informe FINALIZADO y no se empezó otro después.
+* Incompleto: no tiene ninguno finalizado, o hay un borrador empezado después del último
+  finalizado (que igual se puede imprimir mientras tanto).
 
-Cada rol ve los mismos pacientes que en el listado de Pacientes. Los borradores solo se
-informan a los profesionales con acceso: Administración y Recepción no saben si existen.
+Un borrador anterior al último finalizado no cuenta: los borradores no se pueden borrar, y uno
+abandonado dejaría al paciente incompleto para siempre.
+
+Cada rol ve los mismos pacientes que en el listado de Pacientes. Administración y Recepción
+pueden deducir que hay un informe nuevo sin terminar, pero no reciben su título, autor ni texto.
 """
 
 import uuid
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import exists, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import audit
 from app.branches import branch_names
@@ -25,10 +30,18 @@ from app.schemas import PatientReportsItem
 router = APIRouter(prefix="/api/patient-reports", tags=["informes por paciente"])
 
 
-def _has_final(user: CurrentUser):
-    return exists().where(
-        Report.clinic_id == user.clinic_id, Report.patient_id == Patient.id,
-        Report.status == ReportStatus.final.value,
+def _is_complete(user: CurrentUser):
+    """Hay un finalizado y ningún borrador empezado después de él."""
+    final, draft = aliased(Report), aliased(Report)
+    last_final = (
+        select(func.max(final.finalized_at))
+        .where(final.clinic_id == user.clinic_id, final.patient_id == Patient.id,
+               final.status == ReportStatus.final.value)
+        .correlate(Patient).scalar_subquery()
+    )
+    return last_final.is_not(None) & ~exists().where(
+        draft.clinic_id == user.clinic_id, draft.patient_id == Patient.id,
+        draft.status == ReportStatus.draft.value, draft.created_at > last_final,
     )
 
 
@@ -50,12 +63,15 @@ def _latest_finals(db: Session, clinic_id: uuid.UUID,
     return {r.patient_id: r for r in rows}
 
 
-def _with_drafts(db: Session, clinic_id: uuid.UUID, patient_ids: list[uuid.UUID]) -> set[uuid.UUID]:
-    return set(db.scalars(
-        select(Report.patient_id).distinct()
+def _latest_drafts(db: Session, clinic_id: uuid.UUID,
+                   patient_ids: list[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+    """Cuándo se empezó el borrador más nuevo de cada paciente."""
+    return dict(db.execute(
+        select(Report.patient_id, func.max(Report.created_at))
         .where(Report.clinic_id == clinic_id, Report.patient_id.in_(patient_ids),
                Report.status == ReportStatus.draft.value)
-    ).all())
+        .group_by(Report.patient_id)
+    ).tuples().all())
 
 
 @router.get("", response_model=list[PatientReportsItem])
@@ -74,16 +90,16 @@ def list_patient_reports(
     """Listado paginado. El total va en la cabecera ``X-Total-Count``."""
     query = filtered_patients(user, q, status_filter, None, branch_filter_id(user, branch))
     if report == "complete":
-        query = query.where(_has_final(user))
+        query = query.where(_is_complete(user))
     elif report == "incomplete":
-        query = query.where(~_has_final(user))
+        query = query.where(~_is_complete(user))
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     # El id desempata a quienes se llaman igual, para que nadie se repita ni falte entre páginas.
     patients = db.scalars(query.order_by(Patient.id).offset((page - 1) * page_size).limit(page_size)).all()
     response.headers["X-Total-Count"] = str(total)
     ids = [p.id for p in patients]
     finals = _latest_finals(db, user.clinic_id, ids)
-    drafts = _with_drafts(db, user.clinic_id, ids) if user.is_professional else set()
+    drafts = _latest_drafts(db, user.clinic_id, ids)
     responsibles = _responsibles(db, user.clinic_id, ids)
     names = branch_names(db, user.clinic_id)
     audit.record(db, clinic_id=user.clinic_id, actor_id=user.id, action="report.by_patient",
@@ -91,17 +107,17 @@ def list_patient_reports(
     db.commit()
     items = []
     for p in patients:
-        final = finals.get(p.id)
+        final, draft_started = finals.get(p.id), drafts.get(p.id)
         items.append(PatientReportsItem(
             patient_id=p.id, first_name=p.first_name, middle_name=p.middle_name,
             last_name=p.last_name, second_last_name=p.second_last_name,
             document_number=p.document_number, branch_name=names.get(p.branch_id),
             responsible_name=responsibles.get(p.id, (None, None))[1],
-            complete=final is not None,
+            complete=final is not None and (draft_started is None or draft_started <= final.finalized_at),
             report_id=final.id if final else None,
             report_title=final.title if final else None,
             finalized_at=final.finalized_at if final else None,
             final_count=final.total if final else 0,
-            has_draft=(p.id in drafts) if user.is_professional else None,
+            has_draft=(draft_started is not None) if user.is_professional else None,
         ))
     return items

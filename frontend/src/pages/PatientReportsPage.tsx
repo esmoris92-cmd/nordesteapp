@@ -57,8 +57,8 @@ export function PatientReportsPage() {
     <>
       <div className="page-title"><h1>Informes por paciente</h1></div>
       <p className="muted">
-        <Badge tone="ok">Completo</Badge> tiene un informe finalizado, listo para imprimir.{" "}
-        <Badge tone="danger">Incompleto</Badge> todavía no tiene ningún informe finalizado.
+        <Badge tone="ok">Completo</Badge> el informe está finalizado, listo para imprimir.{" "}
+        <Badge tone="danger">Incompleto</Badge> no tiene informe finalizado, o se empezó uno nuevo y falta terminarlo.
       </p>
       {!clinic.letterhead_updated_at && (
         <p className="alert alert-warn">
@@ -170,6 +170,11 @@ function Row({ row: r }: { row: PatientReportsItem }) {
   const surnames = [r.last_name, r.second_last_name].filter(Boolean).join(" ");
   const names = [r.first_name, r.middle_name].filter(Boolean).join(" ");
   const reportsTab = `#/pacientes/${r.patient_id}?pestana=informes`;
+  // Administración y Recepción (has_draft null) no ven los borradores.
+  const detail = !r.complete && r.report_id ? "hay uno nuevo sin terminar"
+    : r.has_draft === null ? null
+    : !r.complete ? (r.has_draft ? "en borrador" : "sin empezar")
+    : r.has_draft ? "queda un borrador anterior" : null;
   return (
     <tr>
       <td className="card-title"><a href={reportsTab}>{surnames}, {names}</a></td>
@@ -179,11 +184,7 @@ function Row({ row: r }: { row: PatientReportsItem }) {
       <td data-label="Informe">
         <span>
           <Badge tone={r.complete ? "ok" : "danger"}>{r.complete ? "Completo" : "Incompleto"}</Badge>
-          {r.has_draft !== null && (r.has_draft || !r.complete) && (
-            <span className="muted small block">
-              {!r.has_draft ? "sin empezar" : r.complete ? "hay otro en borrador" : "en borrador"}
-            </span>
-          )}
+          {detail && <span className="muted small block">{detail}</span>}
         </span>
       </td>
       <td data-label="Último finalizado">

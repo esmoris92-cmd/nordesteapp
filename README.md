@@ -59,8 +59,9 @@ los cambios de uno no pasan al otro.
 - **Informes profesionales:** borrador editable que queda fijo al finalizarse; los finalizados
   se pueden **imprimir o guardar en PDF**, igual que la ficha del paciente.
   Administración puede subir la **hoja membretada** de la clínica (PDF en A4) para que salgan sobre ella.
-- **Informes por paciente:** listado de todos los pacientes con su informe en verde (**completo**: tiene
-  al menos un informe finalizado) o en rojo (**incompleto**), con filtros y botón para imprimir el último
+- **Informes por paciente:** listado de todos los pacientes con su informe en verde (**completo**: está
+  finalizado) o en rojo (**incompleto**: no hay ninguno finalizado, o se empezó uno nuevo y falta
+  terminarlo), con filtros y botón para imprimir el último
   finalizado, sobre el membrete de la clínica. Cada rol ve los mismos pacientes que en Pacientes.
 - **Informe mensual** de sesiones por profesional y tipo de afiliación (realizadas, ausentes,
   canceladas, pacientes atendidos), separado por sucursal y exportable a Excel. Recepción ve
